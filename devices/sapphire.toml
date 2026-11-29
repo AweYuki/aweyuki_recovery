@@ -1,0 +1,143 @@
+[device]
+codename = "sapphire"
+brand = "Redmi"
+model = "Redmi Note 13 4G"
+ab = true
+soc = { hans = "骁龙®685 移动平台", hant = "Snapdragon® 685 行動平台", en = "Snapdragon® 685 Mobile Platform" }
+os_version_prop = "ro.build.display.id"
+
+[display]
+width = 1080
+height = 2400
+density = 440
+diagonal = 6.67
+corner_radius = 96
+
+[modules]
+sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
+# FocalTech FT3519T touchscreen (I2C), ADSP loader (battery/charger),
+# Adreno 610 GPU (KGSL) for AERA Browser, and QPNP LDO vibrator for haptics.
+load = ["focaltech_ts_i2c", "adsp_loader_dlkm", "msm_kgsl", "leds-qpnp-vibrator-ldo"]
+
+[haptics]
+led = "/sys/class/leds/vibrator"
+strength = { lightest = 0.25, strongest = 1.0 }
+
+[firmware]
+partition = "modem"
+
+[partitions]
+mounted = ["persist"]
+
+# Boot ADSP for battery/charger telemetry and prepare /dev/vndbinder + socket dir
+# for Qualcomm's PeripheralManager (pm-service) and cnss-daemon (WCN3988 WLAN).
+[[service]]
+path = "/vendor/bin/sh"
+args = ["-c", "if [ -w /sys/kernel/boot_adsp/boot ]; then echo 1 > /sys/kernel/boot_adsp/boot; fi; if [ -e /dev/binderfs/vndbinder ]; then chmod 0666 /dev/binderfs/vndbinder; ln -sf /dev/binderfs/vndbinder /dev/vndbinder; fi; mkdir -p /data/vendor/wifi/sockets"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+groups = ["root", "system"]
+
+# Let the CPUs use their normal governor while recovery is running.
+# Guard exit status so a non-fatal sysfs/zram write never blocks decryption services.
+[[service]]
+path = "/vendor/bin/sh"
+args = ["-c", "/vendor/bin/sh /vendor/bin/init.kernel.post_boot.sh || true"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+groups = ["root", "system", "wakelock", "graphics"]
+
+# Vendor binder service manager for Qualcomm pm-service / pm-proxy / cnss-daemon.
+[[service]]
+path = "/vendor/bin/vndservicemanager"
+args = ["/dev/vndbinder"]
+libraries = ["/vendor/lib64", "/system/lib64", "/mnt/system/system/lib64", "/mnt/system/system/lib64/bootstrap"]
+user = "root"
+groups = ["root", "system", "readproc"]
+
+# Modem / WCN3988 integrated WLAN support daemons (must be up before modem boots).
+[[service]]
+path = "/vendor/bin/rmt_storage"
+libraries = ["/vendor/lib64", "/system/lib64", "/mnt/system/system/lib64", "/mnt/system/system/lib64/bootstrap"]
+user = "root"
+groups = ["root", "system"]
+
+[[service]]
+path = "/vendor/bin/tftp_server"
+libraries = ["/vendor/lib64", "/system/lib64", "/mnt/system/system/lib64", "/mnt/system/system/lib64/bootstrap"]
+user = "root"
+groups = ["root", "system"]
+
+[[service]]
+path = "/vendor/bin/pd-mapper"
+libraries = ["/vendor/lib64", "/system/lib64", "/mnt/system/system/lib64", "/mnt/system/system/lib64/bootstrap"]
+user = "root"
+groups = ["root", "system"]
+
+# Give vndservicemanager, rmt_storage, tftp_server, and pd-mapper a moment to
+# register on /dev/vndbinder and QRTR before pm-service/pm-proxy boot the modem.
+[[service]]
+path = "/vendor/bin/sh"
+args = ["-c", "sleep 1"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+groups = ["root"]
+
+[[service]]
+path = "/vendor/bin/pm-service"
+libraries = ["/vendor/lib64", "/system/lib64", "/mnt/system/system/lib64", "/mnt/system/system/lib64/bootstrap"]
+user = "root"
+groups = ["root", "system"]
+
+[[service]]
+path = "/vendor/bin/pm-proxy"
+libraries = ["/vendor/lib64", "/system/lib64", "/mnt/system/system/lib64", "/mnt/system/system/lib64/bootstrap"]
+user = "root"
+groups = ["root", "system"]
+
+[[service]]
+path = "/vendor/bin/cnss-daemon"
+args = ["-n", "-l"]
+libraries = ["/vendor/lib64", "/system/lib64", "/mnt/system/system/lib64", "/mnt/system/system/lib64/bootstrap"]
+user = "root"
+groups = ["root", "system"]
+
+# WLAN: WCN3988 integrated SNOC (icnss2 + qca_cld3_wlan).
+# /vendor/firmware/wlan/qca_cld/ symlinks point to WCNSS_qcom_cfg.ini on vendor
+# and wlan_mac.bin on persist (already mounted at /mnt/vendor/persist).
+[wlan]
+modules = ["qca_cld3_wlan"]
+firmware = [
+    { name = "wlan/qca_cld/WCNSS_qcom_cfg.ini", path = "/vendor/etc/wifi/WCNSS_qcom_cfg.ini" },
+    { name = "wlan/qca_cld/wlan_mac.bin", path = "/mnt/vendor/persist/wlan_mac.bin", optional = true },
+]
+interface = "wlan0"
+supplicant = "/vendor/bin/hw/wpa_supplicant"
+libraries = ["/vendor/lib64", "/system/lib64", "/mnt/system/system/lib64", "/mnt/system/system/lib64/bootstrap"]
+service = "android.hardware.wifi.supplicant.ISupplicant/default"
+probe = "http://connectivitycheck.gstatic.com/generate_204"
+
+[backup]
+efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]
+data_skipped = [
+    "vendor/tzstorage",
+    "vendor/qtee",
+    "vendor/fingerprint",
+    "vendor/fpc",
+    "vendor/goodix",
+    "vendor/misc/xiaomi-fp",
+]
+
+[wipe]
+logs = [
+    "/data/vendor/diag",
+    "/data/vendor/bsplog",
+    "/data/vendor/log",
+    "/data/vendor/ramdump",
+    "/data/vendor/ssrdump",
+    "/data/vendor/tombstones",
+    "/data/vendor/wlan_logs",
+]
