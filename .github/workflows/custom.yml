@@ -62,7 +62,7 @@ jobs:
           name: tools
           path: tools
       - name: Make tools executable
-        run: chmod +x tools/aweyuki tools/aweyuki-pack
+        run: chmod +x tools/aweyuki tools/aweyuki-pack tools/system-init
       - name: Extract stock recovery partition from A/B OTA payload
         id: stock
         env:
