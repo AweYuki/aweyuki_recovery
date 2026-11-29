@@ -92,7 +92,7 @@ jobs:
             test -f "devices/$DEVICE.toml"
             echo "devices=$(jq -nc --arg device "$DEVICE" '[$device]')" >> "$GITHUB_OUTPUT"
           else
-            devices=$(python3 -c 'import glob, json, os, tomllib; print(json.dumps([os.path.basename(p)[:-5] for p in sorted(glob.glob("devices/*.toml")) if "stock" in tomllib.load(open(p, "rb"))]))')
+            devices=$(python3 -c 'import glob, json, os, tomllib; print(json.dumps([os.path.basename(p)[:-5] for p in sorted(glob.glob("devices/*.toml")) if (lambda d: "stock" in d or ("update" in d and "official" in d["update"]))(tomllib.load(open(p, "rb")))]))')
             echo "devices=$devices" >> "$GITHUB_OUTPUT"
           fi
 
@@ -115,8 +115,9 @@ jobs:
         run: chmod +x tools/aweyuki tools/aweyuki-pack
       - name: Read the stock build the recovery is made on
         id: stock
-        run: tools/aweyuki-pack stock --config "devices/${{ matrix.device }}.toml" >> "$GITHUB_OUTPUT"
+        run: if python3 -c "import sys, tomllib; sys.exit(0 if 'stock' in tomllib.load(open('devices/${{ matrix.device }}.toml', 'rb')) else 1)"; then echo "has_stock=true" >> "$GITHUB_OUTPUT"; tools/aweyuki-pack stock --config "devices/${{ matrix.device }}.toml" >> "$GITHUB_OUTPUT"; else python3 -c "import tomllib; d=tomllib.load(open('devices/${{ matrix.device }}.toml', 'rb')); dev=d.get('device',{}); part=dev.get('recovery_partition') or ('init_boot' if dev.get('init_boot') else 'recovery' if dev.get('recovery') else 'vendor_boot'); print('has_stock=false'); print('url=' + d['update']['official']); print('partition=' + part); print('version=official')" >> "$GITHUB_OUTPUT"; fi
       - name: Restore the stock recovery
+        if: steps.stock.outputs.has_stock == 'true'
         id: cache
         uses: actions/cache@v6
         with:
@@ -126,8 +127,9 @@ jobs:
       # which is several gigabytes in all.
       - name: Take the recovery partition out of the stock package
         if: steps.cache.outputs.cache-hit != 'true'
-        run: tools/aweyuki-pack stock --config "devices/${{ matrix.device }}.toml" --out stock/recovery.img
+        run: mkdir -p stock && if [ "${{ steps.stock.outputs.has_stock }}" = "true" ]; then tools/aweyuki-pack stock --config "devices/${{ matrix.device }}.toml" --out stock/recovery.img; else tools/aweyuki-pack stock --url "${{ steps.stock.outputs.url }}" --partition "${{ steps.stock.outputs.partition }}" --out stock/recovery.img; fi
       - name: Check the stock recovery
+        if: steps.stock.outputs.has_stock == 'true'
         env:
           RECOVERY: ${{ steps.stock.outputs.recovery }}
         run: echo "$RECOVERY  stock/recovery.img" | sha256sum --check
