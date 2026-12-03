@@ -214,7 +214,12 @@ fn main() -> Result<()> {
             let ramdisk = rd.encode()?;
             img.set_ramdisk(ramdisk);
             let bytes = img.to_bytes()?;
-            write(&out, &img, &avb::footed(&bytes, img.partition_name(), size, &Sha256::digest(&bytes))?)
+            // The bootloader holds the rollback index of each partition
+            // against the one stored on the phone: the stock recovery set
+            // the bar the built recovery has to keep up with, as an index
+            // below it is refused as a rollback even unlocked.
+            let rollback_index = avb::stock_rollback_index(&std::fs::read(&stock).with_context(|| format!("read {}", stock.display()))?).unwrap_or(0);
+            write(&out, &img, &avb::footed(&bytes, img.partition_name(), size, &Sha256::digest(&bytes), rollback_index)?)
         }
         Cmd::Stock { config, url, partition, out } => match (config, url) {
             (Some(config), None) => {
@@ -554,7 +559,7 @@ ro.vendor.build.security_patch=2026-10-01\nro.vendor.build.security_patch_level=
         let img = Image::parse(&raw).unwrap();
         assert_eq!(img.partition_name(), "vendor_boot");
         let bytes = img.to_bytes().unwrap();
-        let footed = avb::footed(&bytes, img.partition_name(), 65536, &Sha256::digest(&bytes)).unwrap();
+        let footed = avb::footed(&bytes, img.partition_name(), 65536, &Sha256::digest(&bytes), 0).unwrap();
         assert_eq!(footed.len(), 65536);
         assert_eq!(&footed[65536 - 64..65536 - 60], b"AVBf");
         assert!(footed.windows(b"vendor_boot".len()).any(|w| w == b"vendor_boot"));

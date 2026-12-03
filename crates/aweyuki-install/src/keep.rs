@@ -10,6 +10,7 @@ use aweyuki_config::RecoveryPartition;
 use aweyuki_vab::Slot;
 use std::fs::File;
 use std::io::{Cursor, Read};
+use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 
 /// What a slot's recovery partition holds: a digest of all of it, and
@@ -60,8 +61,22 @@ impl Kept {
     /// each back; `progress` hears the bytes so far, of all.
     pub fn write(&self, slots: &[Slot], progress: &mut dyn FnMut(u64, u64)) -> Result<()> {
         let name = self.partition.partition();
+        let devices: Vec<PathBuf> = slots.iter().map(|&slot| image::device(&self.dir, name, slot)).collect();
+        // A recovery partition is marked read-only where the system is
+        // written, as the phone's own recovery leaves it; the write this
+        // recovery has of itself is the one that has it written at all.
+        const BLKROSET: u64 = 0x125d;
+        for device in &devices {
+            use std::os::unix::fs::FileTypeExt;
+            let file = File::open(device).with_context(|| format!("open {}", device.display()))?;
+            if file.metadata().with_context(|| format!("stat {}", device.display()))?.file_type().is_block_device() {
+                let mut writable: libc::c_int = 0;
+                if unsafe { libc::ioctl(file.as_raw_fd(), BLKROSET as _, &mut writable) } != 0 {
+                    return Err(std::io::Error::last_os_error()).with_context(|| format!("let {} be written", device.display()));
+                }
+            }
+        }
         if self.partition == RecoveryPartition::Recovery {
-            let devices: Vec<PathBuf> = slots.iter().map(|&slot| image::device(&self.dir, name, slot)).collect();
             return image::flash(&mut Cursor::new(&self.image), self.image.len() as u64, &devices, progress);
         }
         let mut payloads = Vec::with_capacity(slots.len());
