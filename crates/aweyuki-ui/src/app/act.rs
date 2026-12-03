@@ -725,7 +725,7 @@ impl App {
                 self.refresh();
             }
             Action::BrowserQuickUrl(raw) => {
-                if let Ok(url) = aweyuki_install::aerap::browser_proto::normalize_url(raw) {
+                if let Some(url) = aweyuki_install::aerap::browser_proto::normalize_url(raw) {
                     self.state.browser.url = url.clone();
                     self.state.browser.url_input = url.clone();
                     self.state.browser.editing_url = false;

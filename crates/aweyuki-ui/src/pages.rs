@@ -3972,7 +3972,7 @@ pub fn browser(cx: &Ctx) -> Frame {
 
         c.fill_round_rect(go_rect.x, go_rect.y, go_rect.w, go_rect.h, r_chip, t.pal.accent);
         c.text_center(&f.heading, "Go", go_rect.x + go_rect.w / 2.0, go_rect.y + tb_h / 2.0, m.sub_px, t.pal.bg);
-        out.push(Hit { rect: go_rect, action: Action::Type(Cap::Enter) });
+        out.push(Hit { rect: go_rect, action: Action::Type(crate::app::Cap::Enter) });
 
         let (below, caret) = widgets::text_field(&mut c, t, f, tb_y + tb_h + m.dp(8.0), &b.url_input);
         let hint = l.pick(crate::texts::fork::s::M063);
@@ -4086,9 +4086,9 @@ pub fn browser(cx: &Ctx) -> Frame {
             &mut c,
             t,
             f,
-            err_list.below + m.card_gap,
+            err_list.bottom + m.card_gap,
             &[
-                Row::new(l.pick(crate::texts::fork::s::M062)).value(&b.url).trail(Trail::None),
+                Row::new(l.pick(crate::texts::fork::s::M062)).sub(&b.url).trail(Trail::None),
                 Row::new("Reload").trail(Trail::None),
             ],
         );
@@ -4110,11 +4110,11 @@ pub fn browser(cx: &Ctx) -> Frame {
             &mut c,
             t,
             f,
-            card.below + m.card_gap,
+            card.bottom + m.card_gap,
             &[
-                Row::new("Google").value("google.com").trail(Trail::None),
-                Row::new("GitHub").value("github.com").trail(Trail::None),
-                Row::new("DuckDuckGo").value("duckduckgo.com").trail(Trail::None),
+                Row::new("Google").sub("google.com").trail(Trail::None),
+                Row::new("GitHub").sub("github.com").trail(Trail::None),
+                Row::new("DuckDuckGo").sub("duckduckgo.com").trail(Trail::None),
             ],
         );
         out.extend(hits(
