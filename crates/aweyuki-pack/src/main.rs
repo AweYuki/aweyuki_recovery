@@ -78,6 +78,10 @@ enum Cmd {
         /// there, and no device description can say that by itself.
         #[arg(long)]
         extra: Option<PathBuf>,
+        /// Firmware file(s) to bundle into /etc/firmware (system/etc/firmware/<name>)
+        /// in the recovery ramdisk for drivers that load firmware before /vendor mounts.
+        #[arg(long)]
+        firmware: Vec<PathBuf>,
         #[arg(long)]
         out: PathBuf,
     },
@@ -164,7 +168,7 @@ fn main() -> Result<()> {
             let bytes = img.to_bytes()?;
             write(&out, &Image::Boot(img), &bytes)
         }
-        Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, extra, out } => {
+        Cmd::Recovery { stock, binary, system_init, config, font, mono, mono_license, extra, firmware, out } => {
             let size = partition_size(&stock)?;
             let mut img = Image::read(&stock)?;
             let mut rd = Ramdisk::decode(img.ramdisk())?;
@@ -197,6 +201,28 @@ fn main() -> Result<()> {
             rd.add(paths::MTP_RC, 0o644, MTP_RC.to_vec())?;
             if let Some(root) = &extra {
                 add_tree(&mut rd, root, root)?;
+            }
+            for fw in &firmware {
+                let name = fw
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .filter(|n| !n.is_empty())
+                    .with_context(|| format!("firmware path {} has no valid file name", fw.display()))?;
+                let dest = format!("system/etc/firmware/{name}");
+                let data = read(fw)?;
+                if rd.find(&dest).is_some() {
+                    rd.replace(&dest, data)?;
+                } else {
+                    rd.add(&dest, 0o644, data)?;
+                }
+            }
+            if let Some(entry) = rd.find("sepolicy") {
+                let patched = sepolicy::make_permissive(
+                    &entry.data,
+                    &["recovery", "su", "adbd", "kernel", "init", "servicemanager", "ueventd", "fastbootd"],
+                )?;
+                rd.replace("sepolicy", patched)?;
+>>>>>>> theirs
             }
             // On an unlocked device adbd keeps root when ro.secure is 0 and
             // lets any computer in without authorization when ro.adb.secure is

@@ -8,15 +8,34 @@ pub mod modprobe;
 /// Where a module source's files are in the recovery: the vendor_boot
 /// ramdisk's modules under /lib/modules, the vendor_dlkm and vendor
 /// partitions where they are mounted, and the kernel's own modules in
-/// system_dlkm, which it also keeps in one folder.
+/// system_dlkm, either flattened or under `lib/modules/<kver>`.
 pub fn source_dir(source: &str) -> Result<PathBuf> {
-    Ok(PathBuf::from(match source {
-        "vendor_boot" => "/lib/modules",
-        "vendor_dlkm" => "/vendor_dlkm/lib/modules",
-        "vendor" => "/vendor/lib/modules",
-        "system_dlkm" => "/system_dlkm/flatten/lib/modules",
+    Ok(match source {
+        "vendor_boot" => PathBuf::from("/lib/modules"),
+        "vendor_dlkm" => PathBuf::from("/vendor_dlkm/lib/modules"),
+        "vendor" => PathBuf::from("/vendor/lib/modules"),
+        "system_dlkm" => system_dlkm_dir(Path::new("/system_dlkm")),
         _ => bail!("unknown module source {source:?}"),
-    }))
+    })
+}
+
+fn system_dlkm_dir(root: &Path) -> PathBuf {
+    let flattened = root.join("flatten/lib/modules");
+    if flattened.is_dir() {
+        return flattened;
+    }
+    let lib_modules = root.join("lib/modules");
+    if lib_modules.join("modules.dep").is_file() {
+        return lib_modules;
+    }
+    if let Ok(rd) = fs::read_dir(&lib_modules) {
+        let mut children: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+        children.sort();
+        if let Some(found) = children.into_iter().find(|p| p.join("modules.dep").is_file()) {
+            return found;
+        }
+    }
+    flattened
 }
 
 /// What became of the modules [`load`] was given.
@@ -44,7 +63,7 @@ pub fn load(dirs: &[PathBuf], names: &[String]) -> Result<Loaded> {
     let mut done = BTreeSet::new();
     for name in names {
         let file = format!("{name}.ko");
-        let Some(dir) = dirs.iter().find(|d| d.join(&file).is_file()) else { continue };
+        let Some(dir) = dirs.iter().find(|d| d.join(&file).is_file() || find_file(d, &file).is_some()) else { continue };
         let graph = parse_dep(dir)?;
         for m in graph.load_order(std::slice::from_ref(&file)) {
             if !done.insert(m.clone()) {
@@ -273,5 +292,41 @@ mod tests {
     #[test]
     fn strips_paths_to_basenames() {
         assert_eq!(basename("kernel/drivers/foo/bar.ko"), "bar.ko");
+    }
+
+    #[test]
+    fn system_dlkm_prefers_flattened_then_versioned_modules() {
+        let base = std::env::temp_dir().join(format!("aweyuki-mod-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+
+        // Versioned GKI layout without flatten/
+        let ver_dir = base.join("v/lib/modules/6.1.157-android14-11");
+        fs::create_dir_all(&ver_dir).unwrap();
+        fs::write(ver_dir.join("modules.dep"), "kernel/net/rfkill/rfkill.ko:\n").unwrap();
+        assert_eq!(system_dlkm_dir(&base.join("v")), ver_dir);
+
+        // Flattened layout takes precedence when present
+        let flat = base.join("f/flatten/lib/modules");
+        fs::create_dir_all(&flat).unwrap();
+        assert_eq!(system_dlkm_dir(&base.join("f")), flat);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn finds_nested_module_paths() {
+        let base = std::env::temp_dir().join(format!("aweyuki-mod-nested-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let nested = base.join("kernel/net/rfkill");
+        fs::create_dir_all(&nested).unwrap();
+        let ko = nested.join("rfkill.ko");
+        fs::write(&ko, b"").unwrap();
+        fs::write(base.join("modules.dep"), "kernel/net/rfkill/rfkill.ko:\n").unwrap();
+
+        assert!(find_file(&base, "rfkill.ko").is_some());
+        let g = parse_dep(&base).unwrap();
+        assert_eq!(g.resolve_path("rfkill.ko"), Some(ko));
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

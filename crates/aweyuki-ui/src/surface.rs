@@ -57,6 +57,11 @@ impl SdeMode {
     }
 }
 
+#[cfg(any(target_os = "android", test))]
+fn is_video_mode(capabilities: Option<&str>, mode_name: &str) -> bool {
+    capabilities.is_some_and(|c| c.lines().any(|l| l.trim() == "panel mode=video")) || mode_name.ends_with("vid")
+}
+
 /// Sub-pixel rendering by the display processor. A panel that shows two of
 /// the three colours at each pixel, and leaves the rendering for that to the
 /// display processor, names its layout as spr_pack_type in the connector's
@@ -196,6 +201,13 @@ mod tests {
         assert_eq!(SdeMode::find(ISHTAR, "1440x3200x120cmd").unwrap(), SdeMode { mixers: 2, dsc: true });
         assert_eq!(SdeMode::find(ISHTAR, "1080x2400x60cmd").unwrap(), SdeMode { mixers: 1, dsc: false });
         assert!(SdeMode::find(ISHTAR, "1440x3200x90cmd").is_err());
+    }
+
+    #[test]
+    fn detects_video_mode_panels() {
+        assert!(is_video_mode(Some("panel name=nt36532\npanel mode=video\n"), "3200x2000x144"));
+        assert!(is_video_mode(None, "3200x2000x144vid"));
+        assert!(!is_video_mode(Some("panel mode=command\n"), "1440x3200x120cmd"));
     }
 }
 
@@ -477,6 +489,38 @@ pub mod kms {
         Off,
     }
 
+    /// A plane driving one vertical mixer strip of the framebuffer.
+    struct Plane {
+        handle: plane::Handle,
+        fb_id: property::Handle,
+        crtc_id: property::Handle,
+        src_x: property::Handle,
+        src_y: property::Handle,
+        src_w: property::Handle,
+        src_h: property::Handle,
+        crtc_x: property::Handle,
+        crtc_y: property::Handle,
+        crtc_w: property::Handle,
+        crtc_h: property::Handle,
+        x: u32,
+        strip: u32,
+    }
+
+    impl Plane {
+        fn attach(&self, req: &mut atomic::AtomicModeReq, crtc: drm::control::crtc::Handle, fb: framebuffer::Handle, h: u32) {
+            req.add_property(self.handle, self.fb_id, property::Value::Framebuffer(Some(fb)));
+            req.add_property(self.handle, self.crtc_id, property::Value::CRTC(Some(crtc)));
+            req.add_property(self.handle, self.src_x, property::Value::UnsignedRange((self.x as u64) << 16));
+            req.add_property(self.handle, self.src_y, property::Value::UnsignedRange(0));
+            req.add_property(self.handle, self.src_w, property::Value::UnsignedRange((self.strip as u64) << 16));
+            req.add_property(self.handle, self.src_h, property::Value::UnsignedRange((h as u64) << 16));
+            req.add_property(self.handle, self.crtc_x, property::Value::SignedRange(self.x as i64));
+            req.add_property(self.handle, self.crtc_y, property::Value::SignedRange(0));
+            req.add_property(self.handle, self.crtc_w, property::Value::UnsignedRange(self.strip as u64));
+            req.add_property(self.handle, self.crtc_h, property::Value::UnsignedRange(h as u64));
+        }
+    }
+
     pub struct KmsSurface {
         card: Card,
         bufs: [Buf; 3],
@@ -484,9 +528,8 @@ pub mod kms {
         back: usize,
         /// A frame was committed whose flip has not come yet.
         flipping: bool,
-        /// The planes showing the buffer, one per layer mixer, with their
-        /// FB_ID properties.
-        planes: Vec<(plane::Handle, property::Handle)>,
+        /// The planes showing the buffer, one per layer mixer.
+        planes: Vec<Plane>,
         /// The CRTC driving the panel, with its ACTIVE and MODE_ID
         /// properties.
         crtc: drm::control::crtc::Handle,
@@ -499,15 +542,19 @@ pub mod kms {
         /// The sub-pixel rendering setup the CRTC takes with each mode,
         /// where the panel leaves its sub-pixel rendering to the display.
         spr: Option<(property::Handle, property::Value<'static>)>,
-        /// The panel's connector, with its low-power switch where the
-        /// display driver has one, and the switch's values for running and
+        /// The panel's connector, its `CRTC_ID` property, its DSC mode
+        /// selection when DSC is enabled, and its low-power switch where the
+        /// display driver has one, with the switch's values for running and
         /// for resting.
         conn: connector::Handle,
+        conn_crtc: property::Handle,
+        dsc: Option<(property::Handle, u64)>,
         lp: Option<(property::Handle, u64, u64)>,
         power: Power,
         /// The display came on again in the panel's preferred mode, and the
         /// panel has yet to switch to its fastest.
         slow: bool,
+        video_mode: bool,
         w: u32,
         h: u32,
         order: Order,
@@ -591,9 +638,12 @@ pub mod kms {
             }
 
             // Primary planes that can drive the CRTC, those already on it
-            // first so the boot splash's planes are reused; planes on the
-            // CRTC that are not used are switched off.
-            let mut candidates: Vec<(plane::Handle, Vec<u32>, Props, bool)> = Vec::new();
+            // first so the boot splash's planes are reused; if a panel needs
+            // more mixers than primary planes can cover (e.g. quadpipe),
+            // fill the remaining strips with compatible overlay planes. Planes
+            // on the CRTC that are not used are switched off.
+            let mut primary: Vec<(plane::Handle, Vec<u32>, Props, bool)> = Vec::new();
+            let mut overlay: Vec<(plane::Handle, Vec<u32>, Props, bool)> = Vec::new();
             let mut attached = Vec::new();
             for p in card.plane_handles().context("list planes")? {
                 let info = card.get_plane(p).context("read plane")?;
@@ -602,13 +652,24 @@ pub mod kms {
                 if on_crtc {
                     attached.push(p);
                 }
-                if props.value("type")? == PlaneType::Primary as u64 && res.filter_crtcs(info.possible_crtcs()).contains(&crtc) {
-                    candidates.push((p, info.formats().to_vec(), props, on_crtc));
+                if !res.filter_crtcs(info.possible_crtcs()).contains(&crtc) {
+                    continue;
+                }
+                let kind = props.value("type")?;
+                if kind == PlaneType::Primary as u64 {
+                    primary.push((p, info.formats().to_vec(), props, on_crtc));
+                } else if kind == PlaneType::Overlay as u64 {
+                    overlay.push((p, info.formats().to_vec(), props, on_crtc));
                 }
             }
-            candidates.sort_by_key(|c| !c.3);
+            primary.sort_by_key(|c| !c.3);
+            overlay.sort_by_key(|c| !c.3);
+            let mut candidates = primary;
             if candidates.len() < strips {
-                return Err(anyhow!("{strips} primary planes needed, {} can drive the CRTC", candidates.len()));
+                candidates.extend(overlay);
+            }
+            if candidates.len() < strips {
+                return Err(anyhow!("{strips} planes needed, {} can drive the CRTC", candidates.len()));
             }
             candidates.truncate(strips);
 
@@ -648,18 +709,25 @@ pub mod kms {
             let crtc_props = Props::read(&card, crtc)?;
             let blob = card.create_property_blob(&mode).context("create mode blob")?;
             let first = card.create_property_blob(preferred).context("create mode blob")?;
-            req.add_property(conn.handle(), conn_props.handle("CRTC_ID")?, property::Value::CRTC(Some(crtc)));
+            let conn_crtc = conn_props.handle("CRTC_ID")?;
+            req.add_property(conn.handle(), conn_crtc, property::Value::CRTC(Some(crtc)));
             // The mode is DSC-compressed: select its DSC variant, as Android's
             // compositor does.
-            if layout.dsc {
+            let dsc = if layout.dsc {
                 let (id, _) = conn_props.get("dsc_mode")?;
-                req.add_property(conn.handle(), id, property::Value::UnsignedRange(enum_value(&card, id, "dsc_enabled")?));
-            }
+                let v = enum_value(&card, id, "dsc_enabled")?;
+                req.add_property(conn.handle(), id, property::Value::UnsignedRange(v));
+                Some((id, v))
+            } else {
+                None
+            };
             // Frame starts are posted to the hardware: the driver's own
             // default on display hardware of this generation, and Android's
             // compositor sets the same.
-            if let Ok((id, _)) = conn_props.get("frame_trigger_mode") {
-                req.add_property(conn.handle(), id, property::Value::UnsignedRange(enum_value(&card, id, "posted_start")?));
+            if let Ok((id, _)) = conn_props.get("frame_trigger_mode")
+                && let Ok(v) = enum_value(&card, id, "posted_start")
+            {
+                req.add_property(conn.handle(), id, property::Value::UnsignedRange(v));
             }
             let (mode_id, active) = (crtc_props.handle("MODE_ID")?, crtc_props.handle("ACTIVE")?);
             req.add_property(crtc, mode_id, first);
@@ -667,22 +735,24 @@ pub mod kms {
             // A panel whose sub-pixel rendering is the display processor's
             // has it set up with each mode set: this one, the switch to the
             // fastest refresh, and each time the display comes on again.
-            let spr = match conn_props.get("capabilities") {
+            let caps = match conn_props.get("capabilities") {
                 Ok((_, caps)) => {
                     let text = card.get_property_blob(caps).context("read capabilities")?;
-                    match spr::pack_type(&String::from_utf8_lossy(&text)) {
-                        Some(pack_type) => {
-                            let name = ["SDE_SPR_INIT_CFG_V2", "SDE_SPR_INIT_CFG_V1"]
-                                .into_iter()
-                                .find(|name| crtc_props.get(name).is_ok())
-                                .ok_or_else(|| anyhow!("the panel leaves its {pack_type} sub-pixel rendering to a CRTC that takes no setup for it"))?;
-                            let setup = card.create_property_blob(spr::setup(pack_type, name)?.as_slice()).context("create sub-pixel rendering blob")?;
-                            Some((crtc_props.handle(name)?, setup, name))
-                        }
-                        None => None,
-                    }
+                    Some(String::from_utf8_lossy(&text).into_owned())
                 }
                 Err(_) => None,
+            };
+            let video_mode = is_video_mode(caps.as_deref(), &mode.name().to_string_lossy());
+            let spr = match caps.as_deref().and_then(spr::pack_type) {
+                Some(pack_type) => {
+                    let name = ["SDE_SPR_INIT_CFG_V2", "SDE_SPR_INIT_CFG_V1"]
+                        .into_iter()
+                        .find(|name| crtc_props.get(name).is_ok())
+                        .ok_or_else(|| anyhow!("the panel leaves its {pack_type} sub-pixel rendering to a CRTC that takes no setup for it"))?;
+                    let setup = card.create_property_blob(spr::setup(pack_type, name)?.as_slice()).context("create sub-pixel rendering blob")?;
+                    Some((crtc_props.handle(name)?, setup, name))
+                }
+                None => None,
             };
             if let Some((id, setup, _)) = spr {
                 req.add_property(crtc, id, setup);
@@ -694,27 +764,32 @@ pub mod kms {
             }
             let strip = w / layout.mixers;
             let mut planes = Vec::new();
-            for (i, (plane, _, props, _)) in candidates.iter().enumerate() {
+            for (i, (handle, _, props, _)) in candidates.iter().enumerate() {
                 let x = strip * i as u32;
-                let fb_prop = props.handle("FB_ID")?;
-                req.add_property(*plane, fb_prop, property::Value::Framebuffer(Some(bufs[0].fb)));
-                req.add_property(*plane, props.handle("CRTC_ID")?, property::Value::CRTC(Some(crtc)));
-                req.add_property(*plane, props.handle("SRC_X")?, property::Value::UnsignedRange((x as u64) << 16));
-                req.add_property(*plane, props.handle("SRC_Y")?, property::Value::UnsignedRange(0));
-                req.add_property(*plane, props.handle("SRC_W")?, property::Value::UnsignedRange((strip as u64) << 16));
-                req.add_property(*plane, props.handle("SRC_H")?, property::Value::UnsignedRange((h as u64) << 16));
-                req.add_property(*plane, props.handle("CRTC_X")?, property::Value::SignedRange(x as i64));
-                req.add_property(*plane, props.handle("CRTC_Y")?, property::Value::SignedRange(0));
-                req.add_property(*plane, props.handle("CRTC_W")?, property::Value::UnsignedRange(strip as u64));
-                req.add_property(*plane, props.handle("CRTC_H")?, property::Value::UnsignedRange(h as u64));
-                planes.push((*plane, fb_prop));
+                let plane = Plane {
+                    handle: *handle,
+                    fb_id: props.handle("FB_ID")?,
+                    crtc_id: props.handle("CRTC_ID")?,
+                    src_x: props.handle("SRC_X")?,
+                    src_y: props.handle("SRC_Y")?,
+                    src_w: props.handle("SRC_W")?,
+                    src_h: props.handle("SRC_H")?,
+                    crtc_x: props.handle("CRTC_X")?,
+                    crtc_y: props.handle("CRTC_Y")?,
+                    crtc_w: props.handle("CRTC_W")?,
+                    crtc_h: props.handle("CRTC_H")?,
+                    x,
+                    strip,
+                };
+                plane.attach(&mut req, crtc, bufs[0].fb, h);
+                planes.push(plane);
             }
             // The panel comes up in its preferred mode, then switches to the
             // fastest, as `to_fastest` says why.
             commit(&card, req, AtomicCommitFlags::ALLOW_MODESET).context("set the panel mode")?;
             let fastest = (mode.vrefresh() != preferred.vrefresh()).then_some(blob);
 
-            let ids: Vec<u32> = planes.iter().map(|p| u32::from(p.0)).collect();
+            let ids: Vec<u32> = planes.iter().map(|p| u32::from(p.handle)).collect();
             let summary = format!(
                 "{:?} connector {} mode {:?} {w}x{h} {} Hz, crtc {}, planes {ids:?} {:?}{}",
                 conn.interface(),
@@ -744,9 +819,12 @@ pub mod kms {
                 fastest,
                 spr,
                 conn,
+                conn_crtc,
+                dsc,
                 lp,
                 power: Power::On,
                 slow: false,
+                video_mode,
                 w,
                 h,
                 order,
@@ -800,6 +878,18 @@ pub mod kms {
             self.settle()?;
             let mut req = atomic::AtomicModeReq::new();
             req.add_property(self.crtc, self.active, property::Value::Boolean(false));
+            if self.video_mode {
+                // Tear down the CRTC completely so waking a video-mode DFPS panel
+                // runs a clean 0 -> preferred modeset (with DSC and full plane
+                // geometry) rather than waking directly into the fastest refresh
+                // or hitting "seamless upon active changed".
+                req.add_property(self.crtc, self.mode_id, property::Value::Blob(0));
+                req.add_property(self.conn, self.conn_crtc, property::Value::CRTC(None));
+                for p in &self.planes {
+                    req.add_property(p.handle, p.fb_id, property::Value::Framebuffer(None));
+                    req.add_property(p.handle, p.crtc_id, property::Value::CRTC(None));
+                }
+            }
             // Qualcomm's display driver sends no event for a commit that
             // turns its CRTC off, so this one is made to return once it is
             // done.
@@ -889,9 +979,39 @@ pub mod kms {
                     }
                 }
             }
+            if self.power == Power::Off && self.video_mode {
+                let mut req = atomic::AtomicModeReq::new();
+                req.add_property(self.conn, self.conn_crtc, property::Value::CRTC(Some(self.crtc)));
+                if let Some((id, v)) = self.dsc {
+                    req.add_property(self.conn, id, property::Value::UnsignedRange(v));
+                }
+                if let Some((id, run, _)) = self.lp {
+                    req.add_property(self.conn, id, property::Value::UnsignedRange(run));
+                }
+                req.add_property(self.crtc, self.mode_id, self.preferred);
+                req.add_property(self.crtc, self.active, property::Value::Boolean(true));
+                if let Some((id, setup)) = self.spr {
+                    req.add_property(self.crtc, id, setup);
+                }
+                for p in &self.planes {
+                    p.attach(&mut req, self.crtc, buf.fb, self.h);
+                }
+                self.settle()?;
+                commit(&self.card, req, AtomicCommitFlags::ALLOW_MODESET).context("turn the display on")?;
+                self.slow = self.fastest.is_some();
+                self.power = Power::On;
+                self.flipping = false;
+                self.back = (self.back + 1) % self.bufs.len();
+                return Ok(());
+            }
             let mut req = atomic::AtomicModeReq::new();
-            for &(plane, fb_prop) in &self.planes {
-                req.add_property(plane, fb_prop, property::Value::Framebuffer(Some(buf.fb)));
+            // Qualcomm's quadpipe driver checks the panel's topology from the
+            // commit's new connector state without falling back to the current
+            // connector state; re-asserting CRTC_ID keeps the connector in the
+            // atomic state without triggering a modeset.
+            req.add_property(self.conn, self.conn_crtc, property::Value::CRTC(Some(self.crtc)));
+            for p in &self.planes {
+                req.add_property(p.handle, p.fb_id, property::Value::Framebuffer(Some(buf.fb)));
             }
             let mut flags = AtomicCommitFlags::NONBLOCK | AtomicCommitFlags::PAGE_FLIP_EVENT;
             if self.power != Power::On {
