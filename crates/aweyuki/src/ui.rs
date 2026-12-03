@@ -1603,7 +1603,7 @@ impl<'a> Pages<'a> {
             surface.settle()?;
         }
         eprintln!("display {}", surface.describe());
-        let inputs = Inputs::open(w, h, cfg.touch.writes.clone())?;
+        let inputs = Inputs::open(w, h, cfg.touch.writes.clone(), cfg.display.touch_panel.clone())?;
         let started = Instant::now();
         let control = Control::open()?;
         // A motor the configuration cannot reach leaves the pages without

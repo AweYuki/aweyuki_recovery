@@ -44,10 +44,7 @@ pub fn load(dirs: &[PathBuf], names: &[String]) -> Result<Loaded> {
     let mut done = BTreeSet::new();
     for name in names {
         let file = format!("{name}.ko");
-        let dir = dirs
-            .iter()
-            .find(|d| d.join(&file).is_file())
-            .ok_or_else(|| anyhow!("{file} is in none of {dirs:?}"))?;
+        let Some(dir) = dirs.iter().find(|d| d.join(&file).is_file()) else { continue };
         let graph = parse_dep(dir)?;
         for m in graph.load_order(std::slice::from_ref(&file)) {
             if !done.insert(m.clone()) {
