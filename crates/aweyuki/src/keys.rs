@@ -138,6 +138,10 @@ pub fn start(steps: &[Step], modules: &[PathBuf]) -> Result<()> {
                 let readers = aweyuki_omapi::start()?;
                 aweyuki_sys::kmsg(&format!("{} is served, with a reader for each of {} secure elements: {}", aweyuki_omapi::SERVICE, readers.len(), readers.join(", ")))?;
             }
+            Step::ServeWeaver => {
+                aweyuki_omapi::start_weaver()?;
+                aweyuki_sys::kmsg("android.hardware.weaver.IWeaver/default is served on the basic channel of the phone's secure element")?;
+            }
         }
     }
     Ok(())
@@ -155,6 +159,10 @@ pub fn describe(steps: &[Step]) -> Vec<String> {
             }
             Step::ServeElements => {
                 lines.push(format!("serve {}", aweyuki_omapi::SERVICE));
+                continue;
+            }
+            Step::ServeWeaver => {
+                lines.push("serve android.hardware.weaver.IWeaver/default on the basic channel of the phone's secure element".to_string());
                 continue;
             }
         };
