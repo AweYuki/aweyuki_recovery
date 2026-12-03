@@ -375,7 +375,6 @@ name = "aweyuki-mtp"
 version = "0.5.1"
 dependencies = [
  "anyhow",
- "aweyuki-block",
  "aweyuki-files",
  "aweyuki-sys",
  "jiff",
