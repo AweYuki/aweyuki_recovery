@@ -300,10 +300,6 @@ impl Inputs {
         Ok(())
     }
 
-    pub fn has_panel(&self) -> bool {
-        self.panel.is_some()
-    }
-
     /// Tell the controller how to report touches after it has started.
     pub fn configure_touch(&self) -> Result<()> {
         for w in &self.touch_writes {
