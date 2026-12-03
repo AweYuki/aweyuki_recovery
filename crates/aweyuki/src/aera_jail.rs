@@ -986,41 +986,46 @@ pub fn exec_jail(kind: JailKind, runtime: &Path, dns: &[String]) -> Result<()> {
     let c_arg1 = cstr("--isolated-ipc-v1")?;
     let argv = [c_prog.as_ptr(), c_arg1.as_ptr(), null()];
 
-    let env_strs: Vec<CString> = match kind {
-        JailKind::Browser => [
-            "PATH=/usr/bin",
-            "HOME=/tmp",
-            "TMPDIR=/tmp",
-            "LANG=en.UTF-8",
-            "AERA_LOCALE=en",
-            "XDG_RUNTIME_DIR=/run",
-            "XDG_CACHE_HOME=/tmp/cache",
-            "XDG_DATA_HOME=/tmp/data",
-            "XDG_CONFIG_HOME=/tmp/config",
-            "XDG_DATA_DIRS=/usr/share",
-            "GSETTINGS_BACKEND=memory",
-            "GIO_MODULE_DIR=/usr/lib/gio/modules",
-            "GIO_USE_PROXY_RESOLVER=dummy",
-            "GIO_USE_NETWORK_MONITOR=base",
+    let mut browser_env: Vec<&str> = vec![
+        "PATH=/usr/bin",
+        "HOME=/tmp",
+        "TMPDIR=/tmp",
+        "LANG=en.UTF-8",
+        "AERA_LOCALE=en",
+        "XDG_RUNTIME_DIR=/run",
+        "XDG_CACHE_HOME=/tmp/cache",
+        "XDG_DATA_HOME=/tmp/data",
+        "XDG_CONFIG_HOME=/tmp/config",
+        "XDG_DATA_DIRS=/usr/share",
+        "GSETTINGS_BACKEND=memory",
+        "GIO_MODULE_DIR=/usr/lib/gio/modules",
+        "GIO_USE_PROXY_RESOLVER=dummy",
+        "GIO_USE_NETWORK_MONITOR=base",
+        "LIBGL_DRIVERS_PATH=/usr/lib/dri",
+        "EGL_PLATFORM=surfaceless",
+        "MESA_SHADER_CACHE_DISABLE=true",
+        "GST_PLUGIN_SYSTEM_PATH=/usr/lib/gstreamer-1.0",
+        "GST_PLUGIN_SCANNER=/usr/libexec/gstreamer-1.0/gst-plugin-scanner",
+        "GST_REGISTRY=/tmp/gstreamer-registry.bin",
+        "GST_REGISTRY_REUSE_PLUGIN_SCANNER=no",
+        "WEBKIT_CAIRO_PAINTING_THREADS=6",
+        "ICU_DATA=/usr/share/icu/76.1",
+        "FONTCONFIG_PATH=/etc/fonts",
+        "XKB_CONFIG_ROOT=/usr/share/X11/xkb",
+    ];
+    if Path::new("/dev/kgsl-3d0").exists() {
+        browser_env.extend([
             "VK_DRIVER_FILES=/usr/share/vulkan/icd.d/freedreno_icd.json",
             "MESA_LOADER_DRIVER_OVERRIDE=zink",
-            "LIBGL_DRIVERS_PATH=/usr/lib/dri",
-            "EGL_PLATFORM=surfaceless",
             "ZINK_DESCRIPTORS=lazy",
             "ZINK_DEBUG=sync,flushsync",
-            "MESA_SHADER_CACHE_DISABLE=true",
-            "GST_PLUGIN_SYSTEM_PATH=/usr/lib/gstreamer-1.0",
-            "GST_PLUGIN_SCANNER=/usr/libexec/gstreamer-1.0/gst-plugin-scanner",
-            "GST_REGISTRY=/tmp/gstreamer-registry.bin",
-            "GST_REGISTRY_REUSE_PLUGIN_SCANNER=no",
-            "WEBKIT_CAIRO_PAINTING_THREADS=6",
-            "ICU_DATA=/usr/share/icu/76.1",
-            "FONTCONFIG_PATH=/etc/fonts",
-            "XKB_CONFIG_ROOT=/usr/share/X11/xkb",
-        ]
-        .iter()
-        .map(|s| cstr(s))
-        .collect::<Result<Vec<_>>>()?,
+        ]);
+    } else {
+        browser_env.push("LIBGL_ALWAYS_SOFTWARE=1");
+    }
+
+    let env_strs: Vec<CString> = match kind {
+        JailKind::Browser => browser_env.iter().map(|s| cstr(s)).collect::<Result<Vec<_>>>()?,
         JailKind::Telegram => [
             "PATH=/usr/bin",
             "HOME=/state",

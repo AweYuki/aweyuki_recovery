@@ -3962,7 +3962,6 @@ pub fn browser(cx: &Ctx) -> Frame {
     let r_chip = tb_h / 2.0;
 
     if b.editing_url {
-        let gap = m.dp(6.0);
         let btn_w = m.dp(56.0);
         let cancel_rect = Rect::new(m.margin, tb_y, btn_w, tb_h);
         let go_rect = Rect::new(m.w as f32 - m.margin - btn_w, tb_y, btn_w, tb_h);

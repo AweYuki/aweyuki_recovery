@@ -51,6 +51,7 @@ load = ["nxp-nci"]
 # mounted, the table's modem is mounted and shown there.
 [firmware]
 partition = "modem"
+remoteprocs = ["adsp"]
 
 # The phone's recovery.fstab mounts persist at /mnt/vendor/persist, which
 # is where the vendor partition's links into it point. The recovery's own

@@ -64,6 +64,78 @@ fn write_file(settings: &Settings) -> Result<()> {
     File::open(FOLDER).and_then(|folder| folder.sync_all()).with_context(|| format!("write {FOLDER}"))
 }
 
+const WIFI_FILE: &str = "/metadata/aweyuki/wifi.conf";
+const WIFI_WRITING: &str = "/metadata/aweyuki/wifi.conf.new";
+
+fn hex_encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        use std::fmt::Write;
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
+fn hex_decode(s: &str) -> Option<String> {
+    if !s.len().is_multiple_of(2) {
+        return None;
+    }
+    let mut bytes = Vec::with_capacity(s.len() / 2);
+    for i in (0..s.len()).step_by(2) {
+        bytes.push(u8::from_str_radix(&s[i..i + 2], 16).ok()?);
+    }
+    String::from_utf8(bytes).ok()
+}
+
+/// Read remembered `(ssid, password)` pairs from `/metadata/aweyuki/wifi.conf`.
+pub fn read_wifi() -> Vec<(String, String)> {
+    let Ok(text) = with_metadata(|| match fs::read_to_string(WIFI_FILE) {
+        Ok(t) => Ok(t),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(e).with_context(|| format!("read {WIFI_FILE}")),
+    }) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let Some((s_hex, p_hex)) = line.split_once(':') else { continue };
+        if let (Some(ssid), Some(pass)) = (hex_decode(s_hex), hex_decode(p_hex)) {
+            out.push((ssid, pass));
+        }
+    }
+    out
+}
+
+/// Persist `(ssid, password)` in `/metadata/aweyuki/wifi.conf` so recovery
+/// auto-joins known networks on the next boot.
+pub fn save_wifi(ssid: &str, password: &str) -> Result<()> {
+    let mut entries = read_wifi();
+    entries.retain(|(s, _)| s != ssid);
+    entries.insert(0, (ssid.to_string(), password.to_string()));
+    entries.truncate(16);
+    let mut text = String::new();
+    for (s, p) in &entries {
+        text.push_str(&hex_encode(s.as_bytes()));
+        text.push(':');
+        text.push_str(&hex_encode(p.as_bytes()));
+        text.push('\n');
+    }
+    with_metadata(|| {
+        aweyuki_vab::metadata_writable(true)?;
+        let wrote = (|| -> Result<()> {
+            fs::create_dir_all(FOLDER).with_context(|| format!("make {FOLDER}"))?;
+            let mut file = File::create(WIFI_WRITING).with_context(|| format!("make {WIFI_WRITING}"))?;
+            file.write_all(text.as_bytes()).with_context(|| format!("write {WIFI_WRITING}"))?;
+            file.sync_all().with_context(|| format!("write {WIFI_WRITING}"))?;
+            fs::rename(WIFI_WRITING, WIFI_FILE).with_context(|| format!("move {WIFI_WRITING} over {WIFI_FILE}"))?;
+            File::open(FOLDER).and_then(|folder| folder.sync_all()).with_context(|| format!("write {FOLDER}"))
+        })();
+        let back = aweyuki_vab::metadata_writable(false);
+        wrote?;
+        back
+    })
+}
+
 /// Do `work` on /metadata, mounted read-only for the moment where it is not
 /// mounted, as in fastboot, and taken away again after.
 fn with_metadata<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {

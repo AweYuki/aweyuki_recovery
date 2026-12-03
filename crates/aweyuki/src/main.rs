@@ -320,6 +320,13 @@ enum Cmd {
 }
 
 fn main() -> Result<()> {
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!("PANIC: {info}");
+        let _ = aweyuki_sys::kmsg(&msg);
+        if let Ok(mut f) = fs::OpenOptions::new().append(true).open("/aweyuki/run/recovery.log") {
+            let _ = std::io::Write::write_all(&mut f, format!("{msg}\n").as_bytes());
+        }
+    }));
     // init starts the recovery service by path with no arguments.
     let started_as = std::env::args_os().next().unwrap_or_default();
     let name = Path::new(&started_as).file_name().unwrap_or_default();
@@ -863,13 +870,7 @@ fn bring_up(cfg: &DeviceConfig, slot: aweyuki_vab::Slot, found: Result<keys::Fou
         aweyuki_sys::kmsg(&format!("logd not started: {e:#}"))?;
     }
     let services: Vec<Started> = cfg.services.iter().filter(|s| s.runs_on(&props)).cloned().map(Started::from).collect();
-    // The drivers ask for their firmware by name, and the kernel looks only
-    // in folders of its own unless told to pass on what it does not find
-    // there to ueventd, which looks in the recovery's firmware folders.
-    std::fs::write(FIRMWARE_FALLBACK, "1").with_context(|| format!("write 1 to {FIRMWARE_FALLBACK}"))?;
-    if let Some(firmware) = &cfg.firmware {
-        mount_firmware(&firmware.partition)?;
-    }
+    bring_up_firmware(cfg)?;
     for name in &cfg.partitions.mounted {
         let at = aweyuki_block::fstab::mount(name)?;
         aweyuki_sys::kmsg(&format!("{name} is mounted on {}", at.display()))?;
@@ -1013,6 +1014,50 @@ fn agree_on_the_notes_key(registered: &[String]) -> Result<()> {
 /// phone numbers its own from nothing upwards.
 #[cfg(target_os = "android")]
 const NOBODY: u32 = u32::MAX;
+
+/// Make the firmware partition reachable to the drivers, and start the
+/// processors the configuration names that asked for their images before it
+/// was mounted.
+#[cfg(target_os = "android")]
+fn bring_up_firmware(cfg: &DeviceConfig) -> Result<()> {
+    std::fs::write(FIRMWARE_FALLBACK, "1").with_context(|| format!("write 1 to {FIRMWARE_FALLBACK}"))?;
+    if let Some(firmware) = &cfg.firmware {
+        mount_firmware(&firmware.partition)?;
+        start_remoteprocs(&firmware.remoteprocs)?;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "android")]
+const REMOTEPROCS: &str = "/sys/class/remoteproc";
+
+#[cfg(target_os = "android")]
+fn start_remoteprocs(names: &[String]) -> Result<()> {
+    for name in names {
+        let wanted = format!("remoteproc-{name}");
+        let dir = match std::fs::read_dir(REMOTEPROCS) {
+            Ok(entries) => entries.filter_map(|e| e.ok()).map(|e| e.path()).find(|d| {
+                std::fs::read_to_string(d.join("name")).is_ok_and(|n| n.trim().ends_with(&wanted))
+            }),
+            Err(e) => {
+                aweyuki_sys::kmsg(&format!("no processors to start: {e}"))?;
+                return Ok(());
+            }
+        };
+        let Some(dir) = dir else {
+            aweyuki_sys::kmsg(&format!("no {name} processor to start"))?;
+            continue;
+        };
+        if std::fs::read_to_string(dir.join("state")).is_ok_and(|s| s.trim() == "running") {
+            continue;
+        }
+        match std::fs::write(dir.join("state"), "start") {
+            Ok(()) => aweyuki_sys::kmsg(&format!("{name} started with its firmware in reach"))?,
+            Err(e) => aweyuki_sys::kmsg(&format!("{name} not started: {e}"))?,
+        }
+    }
+    Ok(())
+}
 
 /// The switch that has the kernel pass the firmware requests it cannot
 /// answer itself on to ueventd.

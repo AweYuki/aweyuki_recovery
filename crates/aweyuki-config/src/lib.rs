@@ -167,6 +167,13 @@ pub struct Write {
 pub struct FirmwarePartition {
     /// The partition's name, without the slot it is of.
     pub partition: String,
+    /// Processors the kernel starts before this partition is mounted, which
+    /// therefore ask the firmware loader for their images too early and stay
+    /// down when it has nothing to give them: their names as the remoteproc
+    /// devices carry them, such as `adsp`. Each that is not running is
+    /// started again once the partition is in reach.
+    #[serde(default)]
+    pub remoteprocs: Vec<String>,
 }
 
 /// A file a driver asks the firmware loader for, and where it is.
@@ -397,6 +404,9 @@ pub struct Touch {
     /// step of starting the controller.
     #[serde(default)]
     pub writes: Vec<Write>,
+    /// Reapply the writes this many milliseconds after the display wakes.
+    #[serde(default)]
+    pub wake_delay_ms: Option<u64>,
 }
 
 /// Partitions as the phone itself mounts them.
@@ -597,6 +607,12 @@ impl DeviceConfig {
         if let Some(firmware) = &cfg.firmware {
             let name = &firmware.partition;
             ensure!(!name.is_empty() && !name.contains('/'), "[firmware] partition: {name} is not a partition's name");
+            for name in &firmware.remoteprocs {
+                ensure!(
+                    !name.is_empty() && !name.contains(char::is_whitespace) && !name.contains('/'),
+                    "[firmware] remoteprocs: {name:?} is not a processor's name"
+                );
+            }
         }
         for name in &cfg.partitions.mounted {
             ensure!(!name.is_empty() && !name.contains('/'), "[partitions] mounted: {name} is not a partition's name");
@@ -813,7 +829,7 @@ mod tests {
             [Write { path: "/sys/class/touch/touch_dev/enable_touch_raw".into(), value: "0".into() }],
             "its controller reports positions itself"
         );
-        assert_eq!(cfg.firmware, Some(FirmwarePartition { partition: "modem".into() }));
+        assert_eq!(cfg.firmware, Some(FirmwarePartition { partition: "modem".into(), remoteprocs: Vec::new() }));
         assert_eq!(cfg.partitions.mounted, ["persist"], "the secure world keeps its own files there");
         let [post_boot] = &cfg.services[..] else { panic!("one program: those that use the phone's keys are read from the phone's own partitions") };
         assert_eq!(post_boot.path, "/vendor/bin/sh");

@@ -166,6 +166,10 @@ struct Running {
     /// What had gone over the interface when last counted, while it has an
     /// address.
     counted: Option<Counted>,
+    /// Password of the current join attempt, saved on authentication success.
+    pending_password: Option<String>,
+    /// Whether auto-join against saved networks has already run this session.
+    auto_tried: bool,
 }
 
 /// The interface's totals in and out, in bytes, and when they were read.
@@ -262,6 +266,10 @@ impl Station {
             }
             Command::Join { ssid, name, security, password } => {
                 self.unaddress();
+                if let Some(r) = &mut self.running {
+                    r.pending_password = Some(password.clone());
+                    r.auto_tried = true;
+                }
                 let mut joined = Joined { ssid, name, security, stage: Stage::Joining };
                 if let Err(e) = self.join(&joined, &password) {
                     let _ = aweyuki_sys::kmsg(&format!("joining {} failed: {e:#}", joined.name));
@@ -271,6 +279,10 @@ impl Station {
             }
             Command::Leave => {
                 self.unaddress();
+                if let Some(r) = &mut self.running {
+                    r.pending_password = None;
+                    r.auto_tried = true;
+                }
                 if let Some(r) = &self.running
                     && let Err(e) = r.control.order("REMOVE_NETWORK all")
                 {
@@ -332,6 +344,8 @@ impl Station {
             retry_at: None,
             polled_at: Instant::now(),
             counted: None,
+            pending_password: None,
+            auto_tried: false,
         })
     }
 
@@ -399,7 +413,25 @@ impl Station {
             found.extend(page);
         }
         self.state.networks = wlan::networks(&found);
+        let should_auto = self.state.joined.is_none() && !r.auto_tried;
         r.found = found;
+        if should_auto {
+            if let Some(r) = &mut self.running {
+                r.auto_tried = true;
+            }
+            let saved = crate::settings::read_wifi();
+            let candidate = saved.iter().find_map(|(ssid, pass)| {
+                self.state.networks.iter().find(|n| n.name == *ssid).map(|n| (n.clone(), pass.clone()))
+            });
+            if let Some((net, pass)) = candidate {
+                let mut joined = Joined { ssid: net.ssid, name: net.name, security: net.security, stage: Stage::Joining };
+                if let Err(e) = self.join(&joined, &pass) {
+                    let _ = aweyuki_sys::kmsg(&format!("auto-joining {} failed: {e:#}", joined.name));
+                    joined.stage = Stage::Failed;
+                }
+                self.state.joined = Some(joined);
+            }
+        }
         Ok(())
     }
 
@@ -407,7 +439,12 @@ impl Station {
         let Some(j) = &mut self.state.joined else { return };
         match j.on(told) {
             Next::Show => {}
-            Next::Address => self.ask_address(),
+            Next::Address => {
+                if let Some(pw) = self.running.as_mut().and_then(|r| r.pending_password.take()) {
+                    let _ = crate::settings::save_wifi(&j.name, &pw);
+                }
+                self.ask_address();
+            }
             Next::Unaddress => self.unaddress(),
             Next::Forget => {
                 if let Some(r) = &self.running

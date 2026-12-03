@@ -2144,11 +2144,19 @@ impl<'a> Pages<'a> {
         if self.backlight.level == 0 && panel.is_some() {
             self.surface.settle()?;
         }
+        let waking = !self.surface.is_on();
         self.backlight.show(panel)?;
         if panel.is_some() {
             // Lit, a panel that came on again switches to its fastest
             // refresh.
             self.surface.speed_up()?;
+            if waking && self.inputs.has_panel() && let Some(ms) = self.cfg.touch.wake_delay_ms {
+                self.surface.settle()?;
+                std::thread::sleep(Duration::from_millis(ms));
+                if let Err(e) = self.inputs.configure_touch() {
+                    aweyuki_sys::kmsg(&format!("could not restore touchscreen settings after wake: {e:#}"))?;
+                }
+            }
             self.rested_at = None;
         } else if self.surface.is_on() {
             // With the backlight off, the panel rests, and the touch
