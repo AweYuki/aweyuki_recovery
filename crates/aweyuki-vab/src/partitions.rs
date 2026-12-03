@@ -490,9 +490,16 @@ pub fn release_partitions(slot: Slot, busy: &[PathBuf]) -> Result<()> {
     for m in mounted_partitions(slot)?.into_iter().rev() {
         if busy.contains(&m.mount_point) {
             mount::umount_detach_over(&m.mount_point)?;
-        } else {
-            mount::umount_over(&m.mount_point)?;
+            continue;
+        }
+        if mount::umount_over(&m.mount_point).is_ok() {
             snapshots::unmap_snapshot(&m.partition)?;
+        } else {
+            // Something the phone's services do not pin still holds files
+            // there, as a partition the screen mounted keeps them; take it
+            // off the tree lazily so the install can write over it, its files
+            // leaving with the holder.
+            mount::umount_detach_over(&m.mount_point)?;
         }
     }
     Ok(())
