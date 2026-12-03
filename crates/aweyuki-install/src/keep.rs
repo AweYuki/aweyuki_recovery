@@ -33,13 +33,25 @@ pub struct Kept {
 
 impl Kept {
     /// Hold this recovery from the recovery partitions among the links in
-    /// `dir`, before an install; none when the partition of the `current`
-    /// slot does not hold Aweyuki, as when it was started without being
-    /// flashed.
+    /// `dir`, before an install; none when the phone has no partition of
+    /// that name for both slots, and none when the partition of the
+    /// `current` slot does not hold Aweyuki, as when it was started
+    /// without being flashed.
     pub fn hold(dir: &Path, partition: RecoveryPartition, current: Slot) -> Result<Option<Kept>> {
         let name = partition.partition();
-        let (a, image_a) = read(&image::device(dir, name, Slot::A))?;
-        let (b, image_b) = read(&image::device(dir, name, Slot::B))?;
+        // A phone whose recovery lives elsewhere, or one whose links are
+        // not the ones this names, has no partition to keep Aweyuki in:
+        // that is nothing to keep, not a failure, and it is said here
+        // rather than turned off ahead of the install without a word.
+        let paths = [image::device(dir, name, Slot::A), image::device(dir, name, Slot::B)];
+        for path in &paths {
+            if !path.try_exists().with_context(|| format!("look for {}", path.display()))? {
+                let _ = aweyuki_sys::kmsg(&format!("keep: {} is not there, so there is no recovery partition to keep Aweyuki in and none is kept", path.display()));
+                return Ok(None);
+            }
+        }
+        let (a, image_a) = read(&paths[0])?;
+        let (b, image_b) = read(&paths[1])?;
         let (held, image) = match current {
             Slot::A => (a, image_a),
             Slot::B => (b, image_b),

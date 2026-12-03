@@ -1317,7 +1317,14 @@ fn detach(services: Vec<Service>) -> Detach {
 /// on a phone that has them, and checks a zip's signature before its
 /// install script runs.
 fn install_options(app: &App, recovery_partition: aweyuki_config::RecoveryPartition) -> Options {
-    Options { keep: app.state.keep_recovery && app.state.recovery_partitions, recovery_partition, signed: app.state.check_signature }
+    let keep = app.state.keep_recovery;
+    let _ = aweyuki_sys::kmsg(&format!(
+        "install: keeping Aweyuki is {}, as its switch is {}; the recovery partitions of both slots are {} and the install finds them itself",
+        if keep { "asked for" } else { "not asked for" },
+        if app.state.keep_recovery { "on" } else { "off" },
+        if app.state.recovery_partitions { "there" } else { "not both there" }
+    ));
+    Options { keep, recovery_partition, signed: app.state.check_signature }
 }
 
 /// How often the WLAN page scans while it shows.
