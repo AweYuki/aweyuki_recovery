@@ -382,6 +382,7 @@ fn say_framework(dir: &Path) -> Result<usize> {
 /// name the same service and both have to be recognised, or a service whose
 /// program is on the phone is left out of the directory and what asks for
 /// it is told no such service exists.
+#[cfg(test)]
 fn describes(text: &str, name: &str) -> bool {
     let Some((interface, instance)) = name.rsplit_once('/') else { return false };
     let Some((package, interface)) = interface.rsplit_once('.') else { return false };
@@ -399,6 +400,7 @@ fn describes(text: &str, name: &str) -> bool {
 
 /// Whether `text` holds an element called `element` whose text is `value`,
 /// ignoring the spaces around it that a hand-written description may keep.
+#[cfg(test)]
 fn named(text: &str, element: &str, value: &str) -> bool {
     let open = format!("<{element}>");
     let close = format!("</{element}>");
