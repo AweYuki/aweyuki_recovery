@@ -4,6 +4,7 @@ pub mod gatekeeper;
 pub mod keymaster;
 pub mod keystore;
 pub mod locksettings;
+pub mod sqlite;
 pub mod sharedsecret;
 pub mod token;
 pub mod user;
