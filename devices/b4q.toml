@@ -62,3 +62,7 @@ load = []
 # # intensity_max = 10000
 # # click = 30
 # # ticks = 12
+
+[backup]
+# 三星自己的 NV 分区(SEC_EFS 是安全侧的 EFS)加上高通的基带设置分区
+efs = ["efs", "sec_efs", "modemst1", "modemst2", "fsg", "fsc"]

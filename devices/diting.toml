@@ -243,6 +243,7 @@ preload = ["/apex/com.android.vndk.v31/lib64/libcrypto.so", "/apex/com.android.v
 libraries = ["/mnt/system/system/lib64/bootstrap", "/vendor/lib64", "/mnt/system/system/lib64", "/mnt/system_ext/lib64"]
 service = "android.hardware.wifi.supplicant@1.4::ISupplicant/default"
 probe = "http://connect.rom.miui.com/generate_204"
+release = [{ path = "/sys/kernel/cnss/fs_ready", value = "0" }]
 
 [update]
 server = "https://update.miui.com/updates/miotaV3.php"

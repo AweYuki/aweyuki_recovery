@@ -50,7 +50,7 @@ diagonal = 6.78
 # the touchscreen's oplus_bsp_synaptics_tcm2, the display's mediatek-drm and
 # panel modules and the motor's aw8697 among them. Nothing has to be loaded
 # here, and nothing here is on a partition the phone may not have.
-sources = ["vendor_boot"]
+sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
 # The secure world's node comes from a module the first stage loads as a
 # recovery does; asking for it again costs nothing and holds nothing up.
 load = ["mcDrvModule-ffa"]

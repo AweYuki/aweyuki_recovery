@@ -18,8 +18,8 @@ corner_radius = 170
 sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
 # The touchscreen: Synaptics TouchComm over SPI, behind Xiaomi's touch
 # layer, whose input device the touches come in on. Its firmware is read
-# from /odm/firmware.
-load = ["synaptics_tcm2"]
+# from /odm/firmware. Also load the STM NFC/eSE drivers needed by Weaver.
+load = ["synaptics_tcm2", "stm_st54se_gpio", "stm_nfc_i2c"]
 
 # The driver resets the touch controller as it connects to it, and the
 # controller comes back sending only raw frames, which the system's touch
@@ -70,6 +70,15 @@ libraries = ["/system/lib64", "/vendor/lib64"]
 oneshot = true
 user = "root"
 groups = ["root", "system", "wakelock", "graphics"]
+
+# Grant secure_element service access to the STM NFC/eSE device nodes.
+[[service]]
+path = "/vendor/bin/sh"
+args = ["-c", "chmod 0666 /dev/st21nfc /dev/st54spi_gpio"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+groups = ["root"]
 
 # WLAN: Qualcomm's Peach on PCIe, driven by qca_cld3_peach_v2 over the
 # cnss2 platform driver. The vendor's cfg80211 asks for rfkill, one of the

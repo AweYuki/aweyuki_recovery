@@ -75,17 +75,30 @@ probe = "http://connect.rom.miui.com/generate_204"
 [update]
 server = "https://update.miui.com/updates/miotaV3.php"
 
-# The stock build the recovery is made on: the Chinese system's OS4.0.4.0,
+# The stock build the recovery is made on: the Chinese system's OS4.0.8.0,
 # whose full update package on the phone maker's own download server holds
 # the recovery partition the recovery is built on top of.
 [stock]
-version = "OS4.0.4.0.XPBCNXM"
-package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.4.0.XPBCNXM/popsicle-ota_full-OS4.0.4.0.XPBCNXM-user-17.0-7d13a10bbc.zip"
-recovery = "e66b80e5f1c0f54383d5a7f4e0da2d52f69c927dab32ae88b69e6695767a4a70"
+version = "OS4.0.8.0.XPBCNXM"
+package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.8.0.XPBCNXM/popsicle-ota_full-OS4.0.8.0.XPBCNXM-user-17.0-b074141719.zip"
+recovery = "a3cd91ae32010f5ee6a7705d0a89673102325fcfe1623e7a5bc5c97a7cc4c923"
 
-# qcom-hv-haptics (qcom,hv-haptics in its dtbo), with the click made from
-# samples at the motor's resonant frequency as on the 17 Ultra. The
-# strengths are the 17 Ultra's, which were felt on that phone's motor.
+# The cirrus cs40l26 (at 13-0043 on its i2c bus) probes before the firmware
+# partition is mounted, so it fails with "Direct firmware load for
+# cs40l26.wmfw failed with error -2". The recovery mounts /odm, copies the
+# firmware the installed system keeps there into /lib/firmware, and loads the
+# modules again: that is what makes the phone's motor appear as an input
+# device. The strengths were felt on this motor.
+[[service]]
+path = "/system/bin/sh"
+args = ["-c", "mkdir -p /lib/firmware; for i in 1 2 3 4 5 6 7 8 9 10; do [ -e /odm/firmware/cs40l26.bin ] && break; sleep 1; done; cp -f /odm/firmware/cs40l26* /lib/firmware/; rmmod cs40l26_i2c; rmmod snd_soc_cs40l26; rmmod cs40l26_core; M=/vendor_dlkm/lib/modules; insmod $M/cs40l26-core.ko; insmod $M/snd-soc-cs40l26.ko; insmod $M/cs40l26-i2c.ko; echo 2050 > /tmp/lra_hz; echo aweyuki-haptics-reloaded > /dev/kmsg"]
+oneshot = true
+user = "root"
+groups = ["root"]
+
+# cs40l26, whose clicks the driver takes as sine waves at the motor's
+# frequency (it keeps no samples of its own). The file is in the tenths of
+# hertz the driver counts in, and is written by the service above.
 [haptics]
-resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
+resonance = "/tmp/lra_hz"
 strength = { lightest = 0.25, strongest = 0.75 }
