@@ -8,7 +8,6 @@ use crate::dataset::{Command, Reader, Writer};
 use crate::store::{self, Change, Store, TOP};
 use crate::{format as formats, time};
 use jiff::tz::TimeZone;
-use aweyuki_block::mount;
 use aweyuki_files::{Clash, Ownership};
 use std::collections::HashMap;
 use std::ffi::OsString;

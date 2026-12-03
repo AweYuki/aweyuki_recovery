@@ -841,7 +841,7 @@ mod tests {
             let mut tar = Builder::new(Vec::new());
             tar.append_link(&mut test_header(EntryType::Link, 0), "destination", &target).unwrap();
             let bytes = tar.into_inner().unwrap();
-            assert!(unpack(bytes.as_slice(), &root, &Skipped::new(&[]), &AtomicBool::new(false), &mut |_| {}).is_err(), "accepted {target:?}");
+            assert!(unpack(bytes.as_slice(), &root, &Skipped::new(&[]), Others::Removed, &AtomicBool::new(false), &mut |_| {}).is_err(), "accepted {target:?}");
             assert_eq!(fs::read(root.join("destination")).unwrap(), b"keep the previous destination", "refuse before deleting the old destination");
             assert_eq!(fs::read(&protected).unwrap(), b"outside stays unchanged");
             assert_eq!(fs::metadata(&protected).unwrap().nlink(), 1, "never add a link to the outside file");
@@ -868,7 +868,7 @@ mod tests {
                 let (kind, contents) = if directory { (EntryType::Directory, b"".as_slice()) } else { (EntryType::Regular, b"bad".as_slice()) };
                 tar.append_data(&mut test_header(kind, contents.len()), "alias/changed", contents).unwrap();
                 let bytes = tar.into_inner().unwrap();
-                assert!(unpack(bytes.as_slice(), &root, &Skipped::new(&[]), &AtomicBool::new(false), &mut |_| {}).is_err());
+                assert!(unpack(bytes.as_slice(), &root, &Skipped::new(&[]), Others::Removed, &AtomicBool::new(false), &mut |_| {}).is_err());
                 assert_eq!(fs::read(outside.join("changed")).unwrap(), b"protected outside data");
                 assert!(!outside.join(".changed.aweyuki-restore").exists(), "no temporary file outside the restore root");
             }
@@ -888,7 +888,7 @@ mod tests {
         tar.append_data(&mut test_header(EntryType::Directory, 0), "folder", io::empty()).unwrap();
         tar.append_data(&mut test_header(EntryType::Regular, 8), "folder/file", b"restored".as_slice()).unwrap();
         let bytes = tar.into_inner().unwrap();
-        let result = unpack(bytes.as_slice(), &root, &Skipped::new(&[]), &AtomicBool::new(false), &mut |_| {}).unwrap();
+        let result = unpack(bytes.as_slice(), &root, &Skipped::new(&[]), Others::Removed, &AtomicBool::new(false), &mut |_| {}).unwrap();
         assert!(result.unmade.is_empty());
         assert!(fs::symlink_metadata(root.join("folder")).unwrap().is_dir());
         assert_eq!(fs::read(root.join("folder/file")).unwrap(), b"restored");
@@ -914,7 +914,7 @@ mod tests {
             }
             tar.append_link(&mut test_header(EntryType::Symlink, 0), "alias", &outside).unwrap();
             let bytes = tar.into_inner().unwrap();
-            assert!(unpack(bytes.as_slice(), &root, &Skipped::new(&[]), &AtomicBool::new(false), &mut |_| {}).is_err());
+            assert!(unpack(bytes.as_slice(), &root, &Skipped::new(&[]), Others::Removed, &AtomicBool::new(false), &mut |_| {}).is_err());
             let after = fs::symlink_metadata(&target).unwrap();
             assert_eq!((before.atime(), before.atime_nsec(), before.mtime(), before.mtime_nsec()),
                        (after.atime(), after.atime_nsec(), after.mtime(), after.mtime_nsec()), "outside directory times stay unchanged");
