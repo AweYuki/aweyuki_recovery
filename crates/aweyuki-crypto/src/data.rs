@@ -520,19 +520,19 @@ const TAG_BYTES: usize = 16;
 /// shows at /sdcard.
 fn open_user_files(service: &KeyMint, user: u32, credential: Option<&[u8]>, owner: Option<&Token>) -> Result<Note> {
     let protector = protector(user)?;
-    let stretched = match &protector.lock {
-        Some(lock) => {
+    let stretched = match protector.screen_lock() {
+        Some(_) => {
             let typed = match made_up_credential(service, user, &protector.id, owner)? {
                 Some(made_up) => made_up,
                 None => credential
                     .with_context(|| format!("user {user} has set a screen lock, and their files do not open without it"))?
                     .to_vec(),
             };
-            lock.stretched(&typed).context("stretch the credential")?
+            protector.stretched(Some(&typed)).context("stretch the credential")?
         }
-        None => crate::user::stretched_without_credential(),
+        None => protector.stretched(None).context("stretch the default credential")?,
     };
-    let (secret, note) = match (&protector.bound, &protector.lock) {
+    let (secret, note) = match (&protector.bound, protector.gatekeeper_enrollment()) {
         // The weaver checks the credential itself, and gives back the value
         // the secret is bound to only for the right one. The key holding
         // the secret is then guarded by nothing else.
@@ -546,11 +546,11 @@ fn open_user_files(service: &KeyMint, user: u32, credential: Option<&[u8]>, owne
         // The key holding this user's secret is guarded by the screen lock,
         // so the secure world has to be shown the credential itself before
         // it will use that key.
-        (Bound::Secdiscardable(secdiscardable), Some(lock)) => {
+        (Bound::Secdiscardable(secdiscardable), Some(enrolled)) => {
             let (binder, hardware) = (Binder::open()?, Binder::hardware()?);
             let note = Gatekeeper::open(&binder, &hardware)?.verify(
                 TYPED_SLOT + user,
-                &lock.enrolled,
+                enrolled,
                 &crate::user::gatekeeper_password(&stretched),
             )?;
             (crate::user::protector_secret(&stretched, secdiscardable), Some(note))

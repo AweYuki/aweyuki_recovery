@@ -172,6 +172,7 @@ Aweyuki Recovery 是使用 Rust 从零编写的 Android recovery。
 | --- | --- | --- | --- |
 | OnePlus ACE 6T | `OP6117L1` | 本地打包（无 `[stock]`） | [servant1228/skyward-plr110](https://github.com/servant1228/skyward-plr110) |
 | OnePlus PLY110 (一加 Turbo 6V) | `OP64D3L1` | 本地打包（无 `[stock]`） | [TvTzzz/skyward-oneplus-turbo-6v](https://github.com/TvTzzz/skyward-oneplus-turbo-6v) |
+| OPPO A2 5G | `PJB110` | 本地打包（无 `[stock]`） | [akearer/skyward](https://github.com/akearer/skyward) |
 | OnePlus Ace 6 | `PLQ110` | 本地打包（无 `[stock]`） | [liuyimeng1024-ui/skyward-for-oneplusace6](https://github.com/liuyimeng1024-ui/skyward-for-oneplusace6) |
 | realme RMX3551 | `RE5465` | 本地打包（无 `[stock]`） | [partofpai/skyward-oplus-sm8475](https://github.com/partofpai/skyward-oplus-sm8475) |
 | realme 真我Neo7 | `RMX5060` | 本地打包（无 `[stock]`） | [aaabbk/Realme_neo7_skyward](https://github.com/aaabbk/Realme_neo7_skyward) |
@@ -183,6 +184,7 @@ Aweyuki Recovery 是使用 Rust 从零编写的 Android recovery。
 | Xiaomi MIX Fold 3 | `babylon` | `OS3.0.304.0.WMVCNXM` | [zfgysyuef/skyward](https://github.com/zfgysyuef/skyward) |
 | Xiaomi Redmi Note 8 Pro | `begonia` | 本地打包（无 `[stock]`） | [pacman-Sy/skyward](https://github.com/pacman-Sy/skyward) |
 | Xiaomi MIX Flip 2 | `bixi` | `OS4.0.0.11.XOHCNXM` | [XQAB/skyward](https://github.com/XQAB/skyward) |
+| Redmi 9A / 9C / 10A | `blossom` | 本地打包（无 `[stock]`） | [LineXin/skyward](https://github.com/LineXin/skyward) |
 | motorola ThinkPhone by motorola | `bronco` | 本地打包（无 `[stock]`） | [iljasrb/skyward](https://github.com/iljasrb/skyward) |
 | Redmi Note 9 5G | `cannon` | 本地打包（无 `[stock]`） | [limitbeer0/skyward-cannon](https://github.com/limitbeer0/skyward-cannon) |
 | Xiaomi Mi 10 Ultra | `cas` | 本地打包（无 `[stock]`） | [kafuzhi/skyward](https://github.com/kafuzhi/skyward) |
@@ -198,11 +200,14 @@ Aweyuki Recovery 是使用 Rust 从零编写的 Android recovery。
 | Xiaomi Pad 5 Pro 5G | `enuma` | `OS1.0.3.0.TKZCNXM` | [kayn0922/skyward](https://github.com/kayn0922/skyward) |
 | OnePlus Pad 2 Pro | `erhai` | 本地打包（无 `[stock]`） | [Goldzxcbug/skyward](https://github.com/Goldzxcbug/skyward) |
 | Redmi Note 11 5G | `evergo` | 本地打包（无 `[stock]`） | [SkyShadowHero/skyward_for_evergo](https://github.com/SkyShadowHero/skyward_for_evergo) |
+| Redmi Note 13 Pro 5G | `garnet` | `OS3.0.306.0.WNRCNXM` | [SuperVortexNicolas11/skyward-garnet](https://github.com/SuperVortexNicolas11/skyward-garnet) |
+| OnePlus Ace 5 | `giulia` | 本地打包（无 `[stock]`） | [kxkl2077/skyward](https://github.com/kxkl2077/skyward) |
 | realme GT7 | `gt7` | 本地打包（无 `[stock]`） | [ReikoYuzuka/skyward](https://github.com/ReikoYuzuka/skyward) |
 | realme GT8 | `gt8` | 本地打包（无 `[stock]`） | [ReikoYuzuka/skyward](https://github.com/ReikoYuzuka/skyward) |
 | OnePlus 7 | `guacamoleb` | 本地打包（无 `[stock]`） | [imqinyu/skyward_guacamoleb](https://github.com/imqinyu/skyward_guacamoleb) |
 | Redmi K40 Pro | `haydn` | 本地打包（无 `[stock]`） | [qaz6750/skyward](https://github.com/qaz6750/skyward) |
 | OnePlus Ace 5 Pro | `hummer` | `v13.1` | [venti1112/skyward-hummer](https://github.com/venti1112/skyward-hummer) |
+| OnePlus Pad 3 Pro | `iceland` | 本地打包（无 `[stock]`） | [Lbybbs/skyward](https://github.com/Lbybbs/skyward) |
 | Xiaomi Mi Note 3 | `jason-los23` | 本地打包（无 `[stock]`） | [East888666/skyward-xiaomi-legacy](https://github.com/East888666/skyward-xiaomi-legacy) |
 | Xiaomi Mi Note 3 | `jason-miui12` | 本地打包（无 `[stock]`） | [East888666/skyward-xiaomi-legacy](https://github.com/East888666/skyward-xiaomi-legacy) |
 | Xiaomi Mi Note 3 | `jason` | 本地打包（无 `[stock]`） | [East888666/skyward-xiaomi-legacy](https://github.com/East888666/skyward-xiaomi-legacy) |
@@ -215,6 +220,7 @@ Aweyuki Recovery 是使用 Rust 从零编写的 Android recovery。
 | Xiaomi Civi 5 Pro | `luming` | `OS4.0.2.0.XOICNXM` | [justistab3-bot/skyward](https://github.com/justistab3-bot/skyward) |
 | Meizu 20 | `m2381` | 本地打包（无 `[stock]`） | [un6666cn/skyward](https://github.com/un6666cn/skyward) |
 | MEIZU 20 Pro | `m2391` | 本地打包（无 `[stock]`） | [baizhi958216/skyward](https://github.com/baizhi958216/skyward) |
+| Meizu 20 INFINITY | `m2392` | 本地打包（无 `[stock]`） | [gg767719046-source/skyward](https://github.com/gg767719046-source/skyward) |
 | REDMI K70 Pro | `manet` | `OS3.0.307.0.WNMCNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
 | Redmi Note 12 Turbo | `marble` | `OS3.0.5.0.VMRCNXM` | [lingdiansr/skyward-marble](https://github.com/lingdiansr/skyward-marble) |
 | Redmi Note 9 (Global) | `merlinx` | 本地打包（无 `[stock]`） | [Dracen-W/skyward-merlinx](https://github.com/Dracen-W/skyward-merlinx) |
@@ -227,14 +233,18 @@ Aweyuki Recovery 是使用 Rust 从零编写的 Android recovery。
 | REDMI Turbo 4 Pro | `onyx` | `OS4.0.4.0.XOLCNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
 | OPPO Find X3 | `op4e5d` | 本地打包（无 `[stock]`） | [toraidl/skyward](https://github.com/toraidl/skyward) |
 | OnePlus Ace 6 | `op6113l1` | 本地打包（无 `[stock]`） | [lengyue632-commits/skyward](https://github.com/lengyue632-commits/skyward) |
+| OPPO Pad Air 5 | `opd2501` | 本地打包（无 `[stock]`） | [cuteaplane/skyward](https://github.com/cuteaplane/skyward) |
 | OnePlus Ace 5 | `ossi` | 本地打包（无 `[stock]`） | [Ral-sei/skyward-for-oneplusace5](https://github.com/Ral-sei/skyward-for-oneplusace5) |
 | EEBBK X3/X5/X6A/A6/A7 | `p21h170` | 本地打包（无 `[stock]`） | [weikaizhi4/skyward](https://github.com/weikaizhi4/skyward) |
 | EEBBK A2/X2/X2 Pro | `p22h190` | 本地打包（无 `[stock]`） | [weikaizhi4/skyward](https://github.com/weikaizhi4/skyward) |
 | Samsung Galaxy S21 Ultra 5G | `p3q` | 本地打包（无 `[stock]`） | [yanzihan/Skyward-Galaxy](https://github.com/yanzihan/Skyward-Galaxy) |
 | OPPO A9x | `pcem00` | 本地打包（无 `[stock]`） | [Winkmoon/skyward](https://github.com/Winkmoon/skyward) |
 | OPPO A11x | `pchm30` | 本地打包（无 `[stock]`） | [hhsbjbsj/skyward](https://github.com/hhsbjbsj/skyward) |
+| iQOO 15 | `pd2505` | 本地打包（无 `[stock]`） | [mumingluan/skyward](https://github.com/mumingluan/skyward) |
 | Xiaomi Redmi Turbo 3 | `peridot` | `OS3.0.305.0.WNPCNXM` | [hoshino114/skyward](https://github.com/hoshino114/skyward) |
+| OPPO Find N3 Flip | `pht110` | 本地打包（无 `[stock]`） | [mumingluan/skyward](https://github.com/mumingluan/skyward) |
 | Xiaomi Pad 8 Pro | `piano` | `OS4.0.6.0.XPYCNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
+| OnePlus Ace 5 Ultra | `plc110` | 本地打包（无 `[stock]`） | [2898684403/skyward-ace5ultra](https://github.com/2898684403/skyward-ace5ultra) |
 | OnePlus 15 | `plk110` | 本地打包（无 `[stock]`） | [liyongshun114514/skyward](https://github.com/liyongshun114514/skyward) |
 | Xiaomi Mi MIX 2S | `polaris` | 本地打包（无 `[stock]`） | [6ewjso6-gif/skyward](https://github.com/6ewjso6-gif/skyward) |
 | Xiaomi 12X | `psyche` | `OS3.0.309.0.WMCCNXM` | [abedmatar7/skyward](https://github.com/abedmatar7/skyward) |
@@ -246,6 +256,7 @@ Aweyuki Recovery 是使用 Rust 从零编写的 Android recovery。
 | realme GT7 Pro | `rmx5010` | 本地打包（无 `[stock]`） | [KevinXu07/skyward](https://github.com/KevinXu07/skyward) |
 | Xiaomi MIX Flip | `ruyi` | `OS3.0.305.0.WNIMIXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
 | Xiaomi Mi 6 | `sagit` | 本地打包（无 `[stock]`） | [KextNor/skyward](https://github.com/KextNor/skyward) |
+| Redmi Note 13 4G | `sapphire` | 本地打包（无 `[stock]`） | — |
 | Xiaomi Pad 6S Pro 12.4 | `sheng` | `OS3.0.303.0.WNXCNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
 | Redmi K60 Pro | `socrates-decrypt` | `OS3.0.304.0.WMKCNXM` | [dhhdheh/skyward](https://github.com/dhhdheh/skyward) |
 | Nothing Phone (1) | `spacewar` | 本地打包（无 `[stock]`） | [BruxinCore/Skyward-spacewar](https://github.com/BruxinCore/Skyward-spacewar) |
@@ -257,6 +268,7 @@ Aweyuki Recovery 是使用 Rust 从零编写的 Android recovery。
 | REDMI K Pad | `turner` | 本地打包（无 `[stock]`） | [xiaozhou0307/skyward](https://github.com/xiaozhou0307/skyward) |
 | Xiaomi 10 | `umi` | 本地打包（无 `[stock]`） | [Alittlejelly/skyward-for-MI10](https://github.com/Alittlejelly/skyward-for-MI10) |
 | Xiaomi 12S Pro | `unicorn` | `OS3.0.4.0.VLECNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
+| Xiaomi 小米10青春版 | `vangogh` | 本地打包（无 `[stock]`） | [hss2671/skyward](https://github.com/hss2671/skyward) |
 | Xiaomi 11 | `venus` | 本地打包（无 `[stock]`） | [cvbyisme/skyward-venus-archive](https://github.com/cvbyisme/skyward-venus-archive) |
 | Redmi K70 | `vermeer` | `OS3.0.307.0.WNKCNXM` | [luoxunyong/skyward-by-Redmi-K70](https://github.com/luoxunyong/skyward-by-Redmi-K70) |
 | Xiaomi Pad 7S Pro 12.5 | `violin` | `OS4.0.5.0.XOTCNXM` | [shu-chong/skyward-for-violin](https://github.com/shu-chong/skyward-for-violin) |

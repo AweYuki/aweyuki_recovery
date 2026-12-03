@@ -89,14 +89,16 @@ pub fn identify<R: Read + Seek>(mut file: R) -> Result<Package> {
     }
     file.seek(SeekFrom::Start(0)).context("rewind the package")?;
     let mut zip = ZipArchive::new(file).context("read the zip directory")?;
+    // A package's own installer may apply firmware or device-specific
+    // steps around its payload. Follow it when it is present.
+    if zip.index_for_name(UPDATE_BINARY).is_some() {
+        return Ok(Package::Script);
+    }
     if zip.index_for_name(PAYLOAD).is_some() {
         return update(&mut zip).map(Package::Update);
     }
     if aweyuki_systems::package::is_system(&zip) {
         return aweyuki_systems::package::read(&mut zip).map(Package::System);
-    }
-    if zip.index_for_name(UPDATE_BINARY).is_some() {
-        return Ok(Package::Script);
     }
     Ok(Package::Unknown)
 }
@@ -327,5 +329,16 @@ METADATA_SIZE=1024
         let text = Image { kind: image::ImageKind::Other, layout: image::Layout::whole(14) };
         assert_eq!(identify(Cursor::new(b"just some text".to_vec())).unwrap(), Package::Image(text), "no zip, and nothing an image is known by");
         assert_eq!(identify(Cursor::new(Vec::new())).unwrap(), Package::Image(Image { kind: image::ImageKind::Other, layout: image::Layout::whole(0) }));
+    }
+
+    #[test]
+    fn a_rom_with_its_own_installer_runs_that_before_its_payload() {
+        let package = zip_with(&[
+            (UPDATE_BINARY, b"#!/sbin/sh\n# Device-specific install steps\n", CompressionMethod::Deflated),
+            (PAYLOAD, b"CrAU payload", CompressionMethod::Stored),
+            (PROPERTIES, PROPERTIES_TEXT.as_bytes(), CompressionMethod::Stored),
+            (METADATA, METADATA_TEXT.as_bytes(), CompressionMethod::Deflated),
+        ]);
+        assert_eq!(identify(Cursor::new(package)).unwrap(), Package::Script);
     }
 }

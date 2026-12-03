@@ -177,6 +177,7 @@ Aggregated from community forks of `kirklin/skyward` (see each device's source r
 | --- | --- | --- | --- |
 | OnePlus ACE 6T | `OP6117L1` | Local pack (no `[stock]`) | [servant1228/skyward-plr110](https://github.com/servant1228/skyward-plr110) |
 | OnePlus PLY110 (一加 Turbo 6V) | `OP64D3L1` | Local pack (no `[stock]`) | [TvTzzz/skyward-oneplus-turbo-6v](https://github.com/TvTzzz/skyward-oneplus-turbo-6v) |
+| OPPO A2 5G | `PJB110` | Local pack (no `[stock]`) | [akearer/skyward](https://github.com/akearer/skyward) |
 | OnePlus Ace 6 | `PLQ110` | Local pack (no `[stock]`) | [liuyimeng1024-ui/skyward-for-oneplusace6](https://github.com/liuyimeng1024-ui/skyward-for-oneplusace6) |
 | realme RMX3551 | `RE5465` | Local pack (no `[stock]`) | [partofpai/skyward-oplus-sm8475](https://github.com/partofpai/skyward-oplus-sm8475) |
 | realme 真我Neo7 | `RMX5060` | Local pack (no `[stock]`) | [aaabbk/Realme_neo7_skyward](https://github.com/aaabbk/Realme_neo7_skyward) |
@@ -188,6 +189,7 @@ Aggregated from community forks of `kirklin/skyward` (see each device's source r
 | Xiaomi MIX Fold 3 | `babylon` | `OS3.0.304.0.WMVCNXM` | [zfgysyuef/skyward](https://github.com/zfgysyuef/skyward) |
 | Xiaomi Redmi Note 8 Pro | `begonia` | Local pack (no `[stock]`) | [pacman-Sy/skyward](https://github.com/pacman-Sy/skyward) |
 | Xiaomi MIX Flip 2 | `bixi` | `OS4.0.0.11.XOHCNXM` | [XQAB/skyward](https://github.com/XQAB/skyward) |
+| Redmi 9A / 9C / 10A | `blossom` | Local pack (no `[stock]`) | [LineXin/skyward](https://github.com/LineXin/skyward) |
 | motorola ThinkPhone by motorola | `bronco` | Local pack (no `[stock]`) | [iljasrb/skyward](https://github.com/iljasrb/skyward) |
 | Redmi Note 9 5G | `cannon` | Local pack (no `[stock]`) | [limitbeer0/skyward-cannon](https://github.com/limitbeer0/skyward-cannon) |
 | Xiaomi Mi 10 Ultra | `cas` | Local pack (no `[stock]`) | [kafuzhi/skyward](https://github.com/kafuzhi/skyward) |
@@ -203,11 +205,14 @@ Aggregated from community forks of `kirklin/skyward` (see each device's source r
 | Xiaomi Pad 5 Pro 5G | `enuma` | `OS1.0.3.0.TKZCNXM` | [kayn0922/skyward](https://github.com/kayn0922/skyward) |
 | OnePlus Pad 2 Pro | `erhai` | Local pack (no `[stock]`) | [Goldzxcbug/skyward](https://github.com/Goldzxcbug/skyward) |
 | Redmi Note 11 5G | `evergo` | Local pack (no `[stock]`) | [SkyShadowHero/skyward_for_evergo](https://github.com/SkyShadowHero/skyward_for_evergo) |
+| Redmi Note 13 Pro 5G | `garnet` | `OS3.0.306.0.WNRCNXM` | [SuperVortexNicolas11/skyward-garnet](https://github.com/SuperVortexNicolas11/skyward-garnet) |
+| OnePlus Ace 5 | `giulia` | Local pack (no `[stock]`) | [kxkl2077/skyward](https://github.com/kxkl2077/skyward) |
 | realme GT7 | `gt7` | Local pack (no `[stock]`) | [ReikoYuzuka/skyward](https://github.com/ReikoYuzuka/skyward) |
 | realme GT8 | `gt8` | Local pack (no `[stock]`) | [ReikoYuzuka/skyward](https://github.com/ReikoYuzuka/skyward) |
 | OnePlus 7 | `guacamoleb` | Local pack (no `[stock]`) | [imqinyu/skyward_guacamoleb](https://github.com/imqinyu/skyward_guacamoleb) |
 | Redmi K40 Pro | `haydn` | Local pack (no `[stock]`) | [qaz6750/skyward](https://github.com/qaz6750/skyward) |
 | OnePlus Ace 5 Pro | `hummer` | `v13.1` | [venti1112/skyward-hummer](https://github.com/venti1112/skyward-hummer) |
+| OnePlus Pad 3 Pro | `iceland` | Local pack (no `[stock]`) | [Lbybbs/skyward](https://github.com/Lbybbs/skyward) |
 | Xiaomi Mi Note 3 | `jason-los23` | Local pack (no `[stock]`) | [East888666/skyward-xiaomi-legacy](https://github.com/East888666/skyward-xiaomi-legacy) |
 | Xiaomi Mi Note 3 | `jason-miui12` | Local pack (no `[stock]`) | [East888666/skyward-xiaomi-legacy](https://github.com/East888666/skyward-xiaomi-legacy) |
 | Xiaomi Mi Note 3 | `jason` | Local pack (no `[stock]`) | [East888666/skyward-xiaomi-legacy](https://github.com/East888666/skyward-xiaomi-legacy) |
@@ -220,6 +225,7 @@ Aggregated from community forks of `kirklin/skyward` (see each device's source r
 | Xiaomi Civi 5 Pro | `luming` | `OS4.0.2.0.XOICNXM` | [justistab3-bot/skyward](https://github.com/justistab3-bot/skyward) |
 | Meizu 20 | `m2381` | Local pack (no `[stock]`) | [un6666cn/skyward](https://github.com/un6666cn/skyward) |
 | MEIZU 20 Pro | `m2391` | Local pack (no `[stock]`) | [baizhi958216/skyward](https://github.com/baizhi958216/skyward) |
+| Meizu 20 INFINITY | `m2392` | Local pack (no `[stock]`) | [gg767719046-source/skyward](https://github.com/gg767719046-source/skyward) |
 | REDMI K70 Pro | `manet` | `OS3.0.307.0.WNMCNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
 | Redmi Note 12 Turbo | `marble` | `OS3.0.5.0.VMRCNXM` | [lingdiansr/skyward-marble](https://github.com/lingdiansr/skyward-marble) |
 | Redmi Note 9 (Global) | `merlinx` | Local pack (no `[stock]`) | [Dracen-W/skyward-merlinx](https://github.com/Dracen-W/skyward-merlinx) |
@@ -232,14 +238,18 @@ Aggregated from community forks of `kirklin/skyward` (see each device's source r
 | REDMI Turbo 4 Pro | `onyx` | `OS4.0.4.0.XOLCNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
 | OPPO Find X3 | `op4e5d` | Local pack (no `[stock]`) | [toraidl/skyward](https://github.com/toraidl/skyward) |
 | OnePlus Ace 6 | `op6113l1` | Local pack (no `[stock]`) | [lengyue632-commits/skyward](https://github.com/lengyue632-commits/skyward) |
+| OPPO Pad Air 5 | `opd2501` | Local pack (no `[stock]`) | [cuteaplane/skyward](https://github.com/cuteaplane/skyward) |
 | OnePlus Ace 5 | `ossi` | Local pack (no `[stock]`) | [Ral-sei/skyward-for-oneplusace5](https://github.com/Ral-sei/skyward-for-oneplusace5) |
 | EEBBK X3/X5/X6A/A6/A7 | `p21h170` | Local pack (no `[stock]`) | [weikaizhi4/skyward](https://github.com/weikaizhi4/skyward) |
 | EEBBK A2/X2/X2 Pro | `p22h190` | Local pack (no `[stock]`) | [weikaizhi4/skyward](https://github.com/weikaizhi4/skyward) |
 | Samsung Galaxy S21 Ultra 5G | `p3q` | Local pack (no `[stock]`) | [yanzihan/Skyward-Galaxy](https://github.com/yanzihan/Skyward-Galaxy) |
 | OPPO A9x | `pcem00` | Local pack (no `[stock]`) | [Winkmoon/skyward](https://github.com/Winkmoon/skyward) |
 | OPPO A11x | `pchm30` | Local pack (no `[stock]`) | [hhsbjbsj/skyward](https://github.com/hhsbjbsj/skyward) |
+| iQOO 15 | `pd2505` | Local pack (no `[stock]`) | [mumingluan/skyward](https://github.com/mumingluan/skyward) |
 | Xiaomi Redmi Turbo 3 | `peridot` | `OS3.0.305.0.WNPCNXM` | [hoshino114/skyward](https://github.com/hoshino114/skyward) |
+| OPPO Find N3 Flip | `pht110` | Local pack (no `[stock]`) | [mumingluan/skyward](https://github.com/mumingluan/skyward) |
 | Xiaomi Pad 8 Pro | `piano` | `OS4.0.6.0.XPYCNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
+| OnePlus Ace 5 Ultra | `plc110` | Local pack (no `[stock]`) | [2898684403/skyward-ace5ultra](https://github.com/2898684403/skyward-ace5ultra) |
 | OnePlus 15 | `plk110` | Local pack (no `[stock]`) | [liyongshun114514/skyward](https://github.com/liyongshun114514/skyward) |
 | Xiaomi Mi MIX 2S | `polaris` | Local pack (no `[stock]`) | [6ewjso6-gif/skyward](https://github.com/6ewjso6-gif/skyward) |
 | Xiaomi 12X | `psyche` | `OS3.0.309.0.WMCCNXM` | [abedmatar7/skyward](https://github.com/abedmatar7/skyward) |
@@ -251,6 +261,7 @@ Aggregated from community forks of `kirklin/skyward` (see each device's source r
 | realme GT7 Pro | `rmx5010` | Local pack (no `[stock]`) | [KevinXu07/skyward](https://github.com/KevinXu07/skyward) |
 | Xiaomi MIX Flip | `ruyi` | `OS3.0.305.0.WNIMIXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
 | Xiaomi Mi 6 | `sagit` | Local pack (no `[stock]`) | [KextNor/skyward](https://github.com/KextNor/skyward) |
+| Redmi Note 13 4G | `sapphire` | Local pack (no `[stock]`) | — |
 | Xiaomi Pad 6S Pro 12.4 | `sheng` | `OS3.0.303.0.WNXCNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
 | Redmi K60 Pro | `socrates-decrypt` | `OS3.0.304.0.WMKCNXM` | [dhhdheh/skyward](https://github.com/dhhdheh/skyward) |
 | Nothing Phone (1) | `spacewar` | Local pack (no `[stock]`) | [BruxinCore/Skyward-spacewar](https://github.com/BruxinCore/Skyward-spacewar) |
@@ -262,6 +273,7 @@ Aggregated from community forks of `kirklin/skyward` (see each device's source r
 | REDMI K Pad | `turner` | Local pack (no `[stock]`) | [xiaozhou0307/skyward](https://github.com/xiaozhou0307/skyward) |
 | Xiaomi 10 | `umi` | Local pack (no `[stock]`) | [Alittlejelly/skyward-for-MI10](https://github.com/Alittlejelly/skyward-for-MI10) |
 | Xiaomi 12S Pro | `unicorn` | `OS3.0.4.0.VLECNXM` | [Kinaxie/skyward](https://github.com/Kinaxie/skyward) |
+| Xiaomi 小米10青春版 | `vangogh` | Local pack (no `[stock]`) | [hss2671/skyward](https://github.com/hss2671/skyward) |
 | Xiaomi 11 | `venus` | Local pack (no `[stock]`) | [cvbyisme/skyward-venus-archive](https://github.com/cvbyisme/skyward-venus-archive) |
 | Redmi K70 | `vermeer` | `OS3.0.307.0.WNKCNXM` | [luoxunyong/skyward-by-Redmi-K70](https://github.com/luoxunyong/skyward-by-Redmi-K70) |
 | Xiaomi Pad 7S Pro 12.5 | `violin` | `OS4.0.5.0.XOTCNXM` | [shu-chong/skyward-for-violin](https://github.com/shu-chong/skyward-for-violin) |

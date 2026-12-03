@@ -1,0 +1,50 @@
+# Ported from: https://github.com/akearer/skyward/tree/main
+[device]
+codename = "PJB110"
+brand = "OPPO"
+model = "OPPO A2 5G"
+ab = true
+soc ={ hans = "天玑6020", hant = "天璣6020", en = "Dimensity 6020"}
+
+[display]
+# get via wm size & wm density.
+width = 1080
+height = 2400
+density = 480
+
+[modules]
+# PJB110 comes along with standalone vendor and vendor_boot partitions
+# but dosent has vendor_dlkm
+sources = ["vendor", "vendor_boot"]
+
+[partitions]
+mounted = ["persist", "nvdata"]
+
+# [[owners]]
+
+[[service]]
+path = "/vendor/bin/sh"
+args = ["/vendor/bin/init.insmod.sh"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+
+# wmt_loader should be loaded before wmt_launcher to ensure the wlan and bt work
+
+[[service]]
+path = "/vendor/bin/wmt_loader"
+libraries = ["/system/lib64", "/vendor/lib64"]
+
+[[service]]
+path = "/vendor/bin/wmt_launcher"
+args = ["-p", "/vendor/firmware"]
+libraries = ["/vendor/lib64", "/system/lib64"]
+
+[[service]]
+path = "/vendor/bin/wlan_assistant"
+libraries = ["/vendor/lib64", "/system/lib64"]
+
+# [disabled: incompatible with aweyuki-config wlan schema]
+# [wlan]
+
+[decrypt]

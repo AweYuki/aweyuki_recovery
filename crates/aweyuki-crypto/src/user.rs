@@ -6,6 +6,8 @@
 
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
+#[cfg(any(target_os = "android", test))]
+use anyhow::Context;
 use anyhow::{bail, ensure, Result};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -53,14 +55,34 @@ pub struct Protector {
     /// What the secret that opens the blob takes besides what the user
     /// knows.
     pub bound: Bound,
-    /// What the phone recorded about the screen lock the user set, where
-    /// one is set. A user who has set none has nothing recorded.
+    /// What the phone recorded about the credential. Older Android builds
+    /// kept a record even when the user had no screen lock.
     pub lock: Option<Lock>,
 }
 
 impl Protector {
     pub fn key_alias(&self) -> String {
         format!("synthetic_password_{}", self.id.trim_start_matches('0'))
+    }
+}
+
+#[cfg(any(target_os = "android", test))]
+impl Protector {
+    pub(crate) fn screen_lock(&self) -> Option<&Lock> {
+        self.lock.as_ref().filter(|lock| lock.kind != Lock::NONE)
+    }
+
+    /// Legacy protectors can have a Gatekeeper handle for an empty credential.
+    pub(crate) fn gatekeeper_enrollment(&self) -> Option<&[u8]> {
+        self.lock.as_ref().filter(|lock| lock.kind != Lock::NONE || !lock.enrolled.is_empty()).map(|lock| lock.enrolled.as_slice())
+    }
+
+    pub(crate) fn stretched(&self, credential: Option<&[u8]>) -> Result<Vec<u8>> {
+        match &self.lock {
+            None => Ok(stretched_without_credential()),
+            Some(lock) if lock.kind == Lock::NONE => lock.stretched(NO_CREDENTIAL),
+            Some(lock) => lock.stretched(credential.context("the user has set a screen lock, and their files do not open without it")?),
+        }
     }
 }
 
@@ -94,9 +116,8 @@ pub fn weaver_slot(raw: &[u8]) -> Result<u32> {
     u32::try_from(slot).map_err(|_| anyhow::anyhow!("the blob's weaver slot is recorded as {slot}"))
 }
 
-/// What a phone recorded when the user set a screen lock: how much work it
-/// takes to stretch what they type, and what the secure world recognises
-/// the stretched form by.
+/// How much work the phone recorded for stretching a credential, and what
+/// the secure world recognises the stretched form by.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lock {
     /// Which kind of screen lock it is, in the phone's own numbering.
@@ -402,6 +423,32 @@ mod tests {
         assert_eq!(lock.cost, [11, 3, 1]);
         assert_eq!(lock.salt, vec![0xCD; 16]);
         assert_eq!(lock.enrolled, vec![0xAB; 58]);
+    }
+
+    #[test]
+    fn an_older_protector_stretches_the_default_credential_without_a_screen_lock() {
+        let mut protector = Protector {
+            id: "1".into(),
+            blob: Vec::new(),
+            bound: Bound::Weaver(0),
+            lock: Some(Lock::of(&recorded(Lock::NONE, &[0xCD; 16], &[])).unwrap()),
+        };
+        assert!(protector.screen_lock().is_none());
+        assert_eq!(hex::encode(protector.stretched(None).unwrap()), "cf8b040fa463a150629b66dfd6d283ca0d8eb6a96206078b9129ed09f31cc388");
+        assert!(protector.gatekeeper_enrollment().is_none());
+
+        protector.lock = Some(Lock::of(&recorded(Lock::NONE, &[0xCD; 16], &[0xAB; 58])).unwrap());
+        assert!(protector.screen_lock().is_none());
+        assert_eq!(protector.gatekeeper_enrollment(), Some(&[0xAB; 58][..]));
+
+        protector.lock = None;
+        assert!(protector.screen_lock().is_none());
+        assert_eq!(protector.stretched(None).unwrap(), stretched_without_credential());
+
+        protector.lock = Some(Lock::of(&recorded(Lock::PIN, &[0xCD; 16], &[0xAB; 58])).unwrap());
+        assert_eq!(protector.screen_lock().unwrap().kind, Lock::PIN);
+        assert_eq!(protector.gatekeeper_enrollment(), Some(&[0xAB; 58][..]));
+        assert!(protector.stretched(None).is_err());
     }
 
     #[test]

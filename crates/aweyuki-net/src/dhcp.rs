@@ -22,6 +22,17 @@ pub struct Lease {
     pub rebind: u32,
 }
 
+impl Lease {
+    /// Use the gateway as a local DNS resolver when DHCP has given none.
+    pub fn dns_servers(&self) -> Vec<Ipv4Addr> {
+        if self.dns.is_empty() {
+            self.router.into_iter().collect()
+        } else {
+            self.dns.clone()
+        }
+    }
+}
+
 /// What a server answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reply {
@@ -343,5 +354,18 @@ mod tests {
         assert_eq!(reply(&answer(MessageType::Offer, 7, [0; 6], &[]), 7, MAC), None, "another client");
         assert_eq!(reply(&discover(7, MAC).unwrap(), 7, MAC), None, "a question");
         assert_eq!(reply(b"not dhcp", 7, MAC), None);
+    }
+
+    #[test]
+    fn the_gateway_is_tried_for_dns_only_when_the_lease_names_no_servers() {
+        let router = Ipv4Addr::new(192, 168, 1, 1);
+        let server = Ipv4Addr::new(192, 168, 1, 2);
+        let packet = answer(MessageType::Ack, 7, MAC, &[DhcpOption::Router(vec![router]), DhcpOption::DomainNameServer(vec![server])]);
+        let Some(Reply::Ack(mut lease)) = reply(&packet, 7, MAC) else { panic!("an ACK gives a lease") };
+        assert_eq!(lease.dns_servers(), [server]);
+        lease.dns.clear();
+        assert_eq!(lease.dns_servers(), [router]);
+        lease.router = None;
+        assert!(lease.dns_servers().is_empty());
     }
 }

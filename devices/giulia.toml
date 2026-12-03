@@ -1,0 +1,90 @@
+# Ported from: https://github.com/kxkl2077/skyward/tree/main
+# Experimental bring-up for the Chinese OnePlus Ace 5, PKG110 / OP5D2BL1.
+# See docs/devices/giulia.zh-CN.md for evidence, build inputs and test status.
+# No [stock]: supply the matching PKG110 stock recovery explicitly.
+[device]
+codename = "giulia"
+brand = "OnePlus"
+model = "OnePlus Ace 5"
+ab = true
+soc = { hans = "第三代骁龙®8移动平台", hant = "Snapdragon® 8 Gen 3 行動平台", en = "Snapdragon® 8 Gen 3 Mobile Platform" }
+os_version_prop = "ro.build.display.id"
+
+[display]
+# Native panel dimensions and LineageOS giuliac's TARGET_SCREEN_DENSITY.
+# Confirmed by wm size/density on PKG110_17.0.0.100(SP09CN01).
+width = 1264
+height = 2780
+density = 560
+diagonal = 6.78
+
+[modules]
+sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
+# The official giulia DTS enables synaptics,tcm-spi-hbp (S3910), whose
+# Bazel module is oplus_bsp_synaptics_tcm2. The 16.0.3.500 vendor_boot
+# modules.dep confirms this name; its modules.load leaves touch out.
+# The driver has an input-reporting path; hardware validation is pending.
+load = ["oplus_bsp_synaptics_tcm2"]
+
+[firmware]
+partition = "modem"
+
+[partitions]
+mounted = ["persist"]
+
+# The WLAN: Qualcomm Kiwi over PCIe (qca_cld3_kiwi_v2), the same chip the
+# 13 Ultra brings up, with its settings read through the firmware loader
+# from /vendor/etc/wifi/kiwi_v2. The stock policy change above is what lets
+# the loader read the descriptor at all. The probe URL is the one ColorOS
+# itself keeps in oplus-framework.jar.
+[wlan]
+modules = ["rfkill", "cnss_prealloc", "cnss_nl", "wlan_firmware_service", "cnss_plat_ipc_qmi_svc", "cnss_utils", "cnss2", "gsim", "rmnet_mem", "ipam", "cfg80211", "qca_cld3_kiwi_v2"]
+writes = [{ path = "/sys/devices/platform/soc/b0000000.qcom,cnss-kiwi/fs_ready", value = "1" }]
+firmware = [
+    { name = "wlan/qca_cld/kiwi_v2/WCNSS_qcom_cfg.ini", path = "/vendor/etc/wifi/kiwi_v2/WCNSS_qcom_cfg.ini" },
+]
+interface = "wlan0"
+supplicant = "/vendor/bin/hw/wpa_supplicant"
+libraries = ["/vendor/lib64", "/system/lib64"]
+service = "android.hardware.wifi.supplicant.ISupplicant/default"
+probe = "http://connectivitycheck.gstatic.com/generate_204"
+
+# qcom-hv-haptics (qcom,hv-haptics in its dtbo), with the click played from
+# the waveform its driver keeps, as the 13 Ultra's does.
+[haptics]
+click = 0
+resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
+strength = { lightest = 0.5, strongest = 1.0 }
+
+# What the phone's own init runs once the system has finished starting, as
+# kernel-post-boot in /vendor/etc/init/hw/init.qcom.rc. Without it the CPUs
+# stay at their highest clock and voltage even while idle, and the phone
+# slowly heats up.
+[[service]]
+path = "/vendor/bin/sh"
+args = ["/vendor/bin/init.kernel.post_boot.sh"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+groups = ["root", "system", "wakelock", "graphics"]
+
+# The radio calibration and the WLAN MAC, which the backup page carries as
+# a phone's own partitions beside the recovery.
+[backup]
+efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]
+data_skipped = ["vendor/tzstorage", "vendor/qtee", "vendor/fingerprint", "vendor/fingerprint_ori"]
+
+# The folders the phone's own programs keep their logs in on the data
+# partition, which erasing takes in beyond the places every phone keeps
+# the same.
+[wipe]
+logs = ["/data/vendor/log", "/data/vendor/nicmd_log", "/data/vendor/oplus/log", "/data/vendor/qms_logs", "/data/vendor/imslogs"]
+
+# An omitted [update] keeps the Xiaomi-specific stock OTA client disabled:
+# ColorOS asks its own servers by a protocol this recovery has not learned.
+
+# The stock policy denies the kernel loop worker the file descriptor the
+# recovery opens for an APEX payload; without it the VNDK mount fails as a
+# plain I/O error. One rule, verified live on this phone.
+[sepolicy]
+rules = ["allow kernel recovery fd use"]

@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 const EV_FF: u16 = 0x15;
 const FF_PERIODIC: u16 = 0x51;
 const FF_CUSTOM: u16 = 0x5d;
+const FF_SINE: u16 = 0x5a;
 
 /// The ticks play at this share of the drive the driver gives samples at in
 /// full, whatever the slider says: the 17 Ultra's own system plays them at
@@ -36,6 +37,8 @@ pub struct Haptics {
     strength: Strength,
     /// Whether the driver is given the strength in the samples it plays.
     scale_samples: bool,
+    /// The resonant frequency of the motor, in hertz.
+    hz: Option<f32>,
     /// The click playing, by its slot and its count, until it is taken
     /// away; a click taken away early by the next is not taken away again.
     playing: Arc<Mutex<Option<(i16, u64)>>>,
@@ -81,7 +84,7 @@ impl Haptics {
             }
             _ => unreachable!("hz is only omitted when both click and ticks name driver waveforms"),
         };
-        Ok(Haptics { dev, click, ticks, strength: cfg.strength, scale_samples: cfg.scale_samples, playing: Arc::new(Mutex::new(None)), clicks: 0 })
+        Ok(Haptics { dev, click, ticks, strength: cfg.strength, scale_samples: cfg.scale_samples, hz, playing: Arc::new(Mutex::new(None)), clicks: 0 })
     }
 
     /// One short click at the strength the slider's `position` gives, after
@@ -104,7 +107,16 @@ impl Haptics {
             erase(&self.dev, slot).context("take away the click still playing")?;
         }
         let effect = if ticks { &self.ticks } else { &self.click };
-        let loaded = upload(&self.dev, effect, share, self.scale_samples).context("load the click")?;
+        let loaded = match upload(&self.dev, effect, share, self.scale_samples) {
+            Ok(loaded) => loaded,
+            Err(e) if refused(&e) && let Some(hz) = self.hz => {
+                // A driver that keeps no samples of its own takes the click
+                // as a waveform at the motor frequency instead.
+                let millis = if ticks { 30 } else { (3500.0 / hz).round().max(1.0) as u16 };
+                upload_waveform(&self.dev, hz, share, millis).context("load the click")?
+            }
+            Err(e) => return Err(e).context("load the click"),
+        };
         play(&mut self.dev, loaded.slot).context("play the click")?;
         self.clicks += 1;
         let this = (loaded.slot, self.clicks);
@@ -167,7 +179,10 @@ fn takes_periodic(dev: &RawDevice) -> bool {
 fn resonance(file: &str) -> Result<f32> {
     let text = fs::read_to_string(file).with_context(|| format!("read {file}"))?;
     let tenths: u32 = text.split_whitespace().next().and_then(|n| n.parse().ok()).with_context(|| format!("{file} holds {text:?}"))?;
-    ensure!(tenths > 0, "{file} says the motor swings at 0 Hz");
+    if tenths == 0 {
+        eprintln!("haptics: {file} says the motor swings at 0 Hz; falling back to 175 Hz");
+        return Ok(175.0);
+    }
     Ok(tenths as f32 / 10.0)
 }
 
@@ -258,6 +273,49 @@ fn upload(dev: &File, click: &Click, share: f32, scale_samples: bool) -> Result<
         Click::Samples { data, rate } => Duration::from_secs_f64(data.len() as f64 / f64::from(*rate)),
     };
     Ok(Loaded { slot: effect.id, length })
+}
+
+/// Whether the driver refused the effect itself rather than the device
+/// being unusable: a driver that keeps no samples of its own says so, and
+/// takes the click as a waveform instead.
+fn refused(e: &anyhow::Error) -> bool {
+    e.downcast_ref::<io::Error>().and_then(io::Error::raw_os_error) == Some(libc::EINVAL)
+}
+
+/// Load the click as a sine at the motor frequency for a driver that keeps
+/// no samples of its own: it buzzes for `millis` at `share` of the level
+/// the driver takes, from 0 to 255.
+fn upload_waveform(dev: &File, hz: f32, share: f32, millis: u16) -> Result<Loaded> {
+    let share = share.clamp(0.0, 1.0);
+    // The driver takes a period of 4 to 10 ms.
+    let period = (1000.0 / hz).round().clamp(4.0, 10.0) as u16;
+    let magnitude = (share * 255.0).round() as i16;
+    let periodic = libc::ff_periodic_effect {
+        waveform: FF_SINE,
+        period,
+        magnitude,
+        offset: 0,
+        phase: 0,
+        envelope: libc::ff_envelope { attack_length: 0, attack_level: 0, fade_length: 0, fade_level: 0 },
+        custom_len: 0,
+        custom_data: std::ptr::null_mut(),
+    };
+    let mut effect = libc::ff_effect {
+        type_: FF_PERIODIC,
+        id: -1,
+        direction: 0,
+        trigger: libc::ff_trigger { button: 0, interval: 0 },
+        // The driver takes the length in quarters of a millisecond.
+        replay: libc::ff_replay { length: millis.saturating_mul(4), delay: 0 },
+        u: [0; 4],
+    };
+    effect.u = unsafe { std::mem::transmute::<libc::ff_periodic_effect, [u64; 4]>(periodic) };
+    let size = std::mem::size_of::<libc::ff_effect>() as u32;
+    let request = (1u32 << 30) | (size << 16) | (u32::from(b'E') << 8) | 0x80;
+    if unsafe { libc::ioctl(dev.as_raw_fd(), request as _, &mut effect) } < 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    Ok(Loaded { slot: effect.id, length: Duration::from_millis(u64::from(millis)) })
 }
 
 /// Start the loaded effect in slot `id`.

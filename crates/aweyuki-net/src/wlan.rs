@@ -111,7 +111,7 @@ impl Link {
             address: lease.address,
             mask: lease.mask,
             router: lease.router,
-            dns: lease.dns.clone(),
+            dns: lease.dns_servers(),
             signal: 0,
             frequency: 0,
             speed: None,

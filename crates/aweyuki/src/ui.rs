@@ -1184,6 +1184,14 @@ fn show_closed(app: &mut App, closed: &[Closed]) -> Result<()> {
     Ok(())
 }
 
+/// Take the free room on /data as soon as it opens. The full readings are
+/// taken every thirty seconds, which would leave the backup page saying the
+/// room cannot be read for half a minute after the pages come up with a
+/// screen lock kept.
+fn read_data_room(info: &mut aweyuki_info::DeviceInfo) {
+    info.storage.free = mount::space(Path::new(aweyuki_crypto::data::MOUNT)).ok().map(|space| space.free);
+}
+
 /// What the file manager lists for a folder: its entries, folders and
 /// links to folders first, then by name ignoring case, each folder with how
 /// many entries it holds. An entry gone by the time it is looked at, as
@@ -1408,7 +1416,7 @@ type MirrorFrame = Arc<Mutex<Option<(u32, u32, Vec<u8>)>>>;
 struct Pages<'a> {
     cfg: &'a DeviceConfig,
     /// The phone's own programs that the recovery keeps running.
-    programs: &'a [Service],
+    programs: Vec<Service>,
     /// What misc asked for as the recovery started.
     request: bcb::Request,
     /// Where each frame shown is written as well.
@@ -1683,7 +1691,13 @@ impl<'a> Pages<'a> {
             }
         }
         if fastboot {
-            if let Err(e) = aweyuki_sys::usb::switch("fastboot", USB_TIMEOUT) {
+            let bring_up_port = || -> Result<()> {
+                for p in &cfg.fastboot.properties {
+                    aweyuki_sys::set_prop(&p.property, &p.value)?;
+                }
+                aweyuki_sys::usb::switch("fastboot", USB_TIMEOUT)
+            };
+            if let Err(e) = bring_up_port() {
                 aweyuki_sys::kmsg(&format!("fastbootd has not taken the port: {e:#}"))?;
                 app.report(&format!("{e:#}"), monotonic_ms());
             }
@@ -1741,7 +1755,7 @@ impl<'a> Pages<'a> {
         }
         Ok(Pages {
             cfg,
-            programs,
+            programs: programs.to_vec(),
             dump,
             app,
             info,
@@ -1861,7 +1875,7 @@ impl<'a> Pages<'a> {
                             self.pending = Some(wanted);
                         }
                         Needs::Nothing | Needs::Cache => {
-                            self.installer = Some(install_asked(self.programs, &self.app, wanted, cfg.device.recovery_partition)?)
+                            self.installer = Some(install_asked(&self.programs, &self.app, wanted, cfg.device.recovery_partition)?)
                         }
                     }
                 }
@@ -2304,7 +2318,7 @@ impl<'a> Pages<'a> {
     /// The mount page shows the partitions as they are when it opens and
     /// after each change; why they cannot be read is the page's to say.
     fn mounts(&self) -> Result<Vec<aweyuki_ui::app::MountRow>, String> {
-        read_mounts(self.programs).map_err(|e| format!("{e:#}"))
+        read_mounts(&self.programs).map_err(|e| format!("{e:#}"))
     }
 }
 
@@ -3161,6 +3175,7 @@ impl Pages<'_> {
                 if let Some(mounted) = &opening.mounted {
                     log_mounted(mounted)?;
                 }
+                read_data_room(&mut self.info);
                 self.closed = opening.closed;
                 show_closed(&mut self.app, &self.closed)?;
                 if opening.fresh {
@@ -3181,6 +3196,7 @@ impl Pages<'_> {
                 self.app.data_failed(why);
             }
             decrypt::Ended::Unlocked(Ok(still)) => {
+                read_data_room(&mut self.info);
                 self.closed = still;
                 show_closed(&mut self.app, &self.closed)?;
             }
@@ -3207,7 +3223,7 @@ impl Pages<'_> {
                     self.app.asked_locked(user, now);
                     self.pending = Some(wanted);
                 }
-                _ => self.installer = Some(install_asked(self.programs, &self.app, wanted, self.cfg.device.recovery_partition)?),
+                _ => self.installer = Some(install_asked(&self.programs, &self.app, wanted, self.cfg.device.recovery_partition)?),
             }
         }
         Ok(())
@@ -4402,7 +4418,7 @@ impl Pages<'_> {
     fn enter_recovery(&mut self) -> Result<()> {
         aweyuki_sys::usb::switch(aweyuki_sys::usb::resting(), USB_TIMEOUT)?;
         let slot = aweyuki_vab::current_slot()?.context("not an A/B phone")?;
-        crate::prepare(self.cfg, slot)?;
+        self.programs.extend(crate::prepare(self.cfg, slot)?);
         self.read_at = Instant::now();
         read_details(self.cfg, &mut self.info, &mut self.unread.details)?;
         self.fastboot = false;

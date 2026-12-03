@@ -15,8 +15,19 @@ density = 480
 [modules]
 sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
 # The touchscreen: FocalTech's, over SPI behind Xiaomi's touch layer, the
-# one touch driver the phone's own modules.load lists.
-load = ["focaltech_touch_3685g_1"]
+# one touch driver the phone's own modules.load lists. The other two bring
+# up the eSE the weaver below reads the card through.
+load = ["focaltech_touch_3685g_1", "stm_st54se_gpio", "stm_nfc_i2c"]
+
+# The eSE's own node, made by the modules above: the kernel creates it after
+# the recovery's initial ueventd pass, so the HAL that opens it, running as
+# system, would find it owned by root and its init would end with
+# ESESTATUS_OPEN_FAILED. The installed vendor ueventd.rc gives it to system.
+[[owners]]
+user = "system"
+group = "system"
+mode = 0o660
+paths = ["/dev/st54spi_gpio"]
 
 # As on the 17 Ultra, the controller comes back from its reset sending raw
 # frames for /odm/lib64/libtouchreport.so, which a recovery runs none of;
@@ -60,6 +71,101 @@ groups = ["root", "system", "wakelock", "graphics"]
 # WLAN: Qualcomm's Peach on PCIe (qcom,cnss-peach in its dtbo), as on the
 # 17 Ultra, whose vendor partition this phone shares file for file but for
 # its build properties, a power hint and three radio libraries.
+# The TEE: qseecomd, which every key service below reaches the secure
+# world through. The phone's own init starts it as vendor.qseecomd and
+# waits on the same property.
+[[service]]
+path = "/vendor/bin/qseecomd"
+libraries = ["/system/lib64", "/vendor/lib64"]
+ready_property = "vendor.sys.listeners.registered"
+user = "root"
+groups = ["root", "drmrpc"]
+
+# Gatekeeper: QTI's Rust service, asked under the name the framework
+# gives it.
+[[service]]
+path = "/vendor/bin/hw/android.hardware.gatekeeper-rust-service-qti"
+libraries = ["/system/lib64", "/vendor/lib64"]
+ready_service = "android.hardware.gatekeeper.IGatekeeper/default"
+user = "system"
+groups = ["system"]
+
+# The boot control HAL. init only starts the "default" and "hal" classes in a
+# recovery, so this one, which the stock rc files declare as "early_hal", is
+# never started, and fastbootd waits on android.hardware.boot.IBootControl
+# before it opens the endpoint it serves fastboot over: it then sits there
+# with the port on "none" and no computer sees the phone. Starting it here
+# puts the interface there before the fastboot page can be reached.
+[[service]]
+path = "/system/bin/hw/android.hardware.boot-service.qti.recovery"
+libraries = ["/system/lib64", "/vendor/lib64"]
+ready_service = "android.hardware.boot.IBootControl/default"
+user = "root"
+groups = ["root"]
+
+# KeyMint: the one key service on this phone, which serves the three
+# interfaces below it from the same process.
+[[service]]
+path = "/vendor/bin/hw/android.hardware.security.onekeymint-service-qti"
+libraries = ["/system/lib64", "/vendor/lib64"]
+ready_service = "android.hardware.security.keymint.IKeyMintDevice/default"
+registers = [
+    "android.hardware.security.keymint.IRemotelyProvisionedComponent/default",
+    "android.hardware.security.secureclock.ISecureClock/default",
+    "android.hardware.security.sharedsecret.ISharedSecret/default",
+]
+user = "system"
+groups = ["system", "drmrpc"]
+
+# StrongBox KeyMint (Thales) is left out: nothing the recovery does with a
+# password goes through it, and it aborted every five seconds. It aborts
+# because no configuration declares its IKeyMintDevice/strongbox
+# description, and Aweyuki hands the service directory only the names
+# listed in ready_service and registers (crates/aweyuki/src/main.rs:557).
+# To bring it back, uncomment it with
+#   ready_service = "android.hardware.security.keymint.IKeyMintDevice/strongbox"
+# and first make sure a manifest under /vendor/etc/vintf/manifest or
+# /odm/etc/vintf/manifest really describes it, or it aborts still and the
+# ready wait spends its whole 20 seconds.
+# [[service]]
+# path = "/odm/bin/hw/android.hardware.security.keymint-service.strongbox-thales"
+# libraries = ["/system/lib64", "/vendor/lib64", "/odm/lib64"]
+# user = "vendor_thales_strongbox"
+# groups = ["vendor_thales_strongbox"]
+
+# The eSE: QTI's secure element HAL, which reads the card over the SPI
+# node the modules above bring up.
+[[service]]
+path = "/vendor/bin/hw/android.hardware.secure_element-service.qti"
+libraries = ["/system/lib64", "/vendor/lib64", "/vendor/lib64/hw", "/odm/lib64"]
+ready_service = "android.hardware.secure_element.ISecureElement/eSE1"
+user = "system"
+groups = ["system"]
+
+# Weaver: Thales' implementation, which holds the secret a password is
+# turned into a key with. Its place in this list matters: it comes after
+# the eSE and before the bridge below, which finds this process in /proc
+# by its path and takes its pid and uid before it acts.
+[[service]]
+path = "/odm/bin/hw/android.hardware.weaver-service.thales"
+libraries = ["/system/lib64", "/vendor/lib64", "/odm/lib64"]
+ready_service = "android.hardware.weaver.IWeaver/default"
+user = "vendor_thales_weaver"
+groups = ["vendor_thales_weaver", "system", "drmrpc"]
+
+# miweaver, Xiaomi's authsecretd, is left out: it is oneshot, and a
+# oneshot program that does not exit cleanly makes services::start() return
+# Err for the whole list (crates/aweyuki/src/services.rs:63), so every
+# service after it — weaver among them — never starts. That is why weaver
+# has no start line of its own in the logs. Thales' weaver talks to the eSE
+# and does not need it.
+# [[service]]
+# path = "/odm/bin/hw/vendor.xiaomi.hardware.authsecretd"
+# libraries = ["/system/lib64", "/vendor/lib64", "/odm/lib64"]
+# oneshot = true
+# user = "system"
+# groups = ["system", "drmrpc"]
+
 [wlan]
 modules = ["rfkill", "qca_cld3_peach_v2"]
 writes = [{ path = "/sys/kernel/cnss/fs_ready", value = "1" }]

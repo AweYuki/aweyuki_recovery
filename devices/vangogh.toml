@@ -1,0 +1,37 @@
+# Ported from: https://github.com/hss2671/skyward/tree/main
+[device]
+codename = "vangogh"
+brand = "Xiaomi"
+model = "小米10青春版"
+ab = false
+soc = { hans = "骁龙®765G 5G移动平台", hant = "Snapdragon® 765G 5G 行動平台", en = "Snapdragon® 765G 5G Mobile Platform" }
+os_version_prop = "ro.build.version.incremental"
+
+[display]
+width = 1080
+height = 2400
+density = 440
+diagonal = 6.57
+
+[modules]
+sources = ["vendor"]
+
+# The update server the stock updater of the Chinese system asks.
+[update]
+server = "https://update.miui.com/updates/miotaV3.php"
+
+# The baseband's settings, with the phone's own identity, and the sensors'
+# calibration.
+[backup]
+efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]
+
+# The stock build the recovery is made on: the Chinese system's
+# V13.0.9.0.SJVCNXM. Its update package is block based and holds no
+# recovery partition, so the phone's stock recovery image is kept in this
+# tree, compressed as it is 128 MiB whole, and fetched from there.
+# [disabled: incompatible with aweyuki-config stock schema]
+# [stock]
+# version = "V13.0.9.0.SJVCNXM"
+# image = "https://raw.githubusercontent.com/hss2671/skyward/main/stock/vangogh/recovery.img.xz"
+# recovery = "1632863a6c5893f9d36099051a18c1052adead69483dc58318f5d3bb53be6cef"
+# partition = "recovery"

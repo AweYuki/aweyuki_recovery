@@ -76,6 +76,9 @@ pub struct DeviceConfig {
     pub wipe: Wipe,
     #[serde(default)]
     pub backup: Backup,
+    /// Properties set before bringing up the recovery's userspace `fastbootd`.
+    #[serde(default)]
+    pub fastboot: Fastboot,
     /// The phone's WLAN, on phones whose driver the recovery brings up.
     #[serde(default)]
     pub wlan: Option<Wlan>,
@@ -103,6 +106,17 @@ pub struct Stock {
     /// `device.recovery_partition`, e.g. `recovery`, `vendor_boot`, or `boot`).
     #[serde(default)]
     pub partition: Option<String>,
+}
+
+/// What a phone's recovery ramdisk expects before starting `fastbootd` while
+/// `super` stays unmounted.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+pub struct Fastboot {
+    /// System properties set before switching the USB port to `fastboot`,
+    /// such as vendor triggers that start the ramdisk's boot-control, health
+    /// and fastboot HAL services.
+    #[serde(default)]
+    pub properties: Vec<Property>,
 }
 
 /// What brings the phone's WLAN up inside a recovery, which loads none of
@@ -167,6 +181,9 @@ pub struct Firmware {
     /// read-only while the file is read.
     #[serde(default)]
     pub partition: Option<String>,
+    /// Other sources on the same filesystem, tried only if the previous one is absent.
+    #[serde(default)]
+    pub alternatives: Vec<String>,
     /// Whether the phone may be without the file, as it is without the
     /// MAC address until its own system has written one into the folder
     /// its init makes for it: the driver then starts without the file, as
@@ -656,23 +673,33 @@ impl DeviceConfig {
                 ensure!(!partition.is_empty() && !partition.contains('/'), "[stock] partition: {partition} is not a partition's name");
             }
         }
+        for p in &cfg.fastboot.properties {
+            ensure!(
+                !p.property.is_empty() && !p.property.contains(char::is_whitespace),
+                "[fastboot] properties: {:?} is not a property's name",
+                p.property
+            );
+        }
         if let Some(wlan) = &cfg.wlan {
             ensure!(wlan.probe.starts_with("http://"), "[wlan] probe: {} is not a plain HTTP address", wlan.probe);
             for file in &wlan.firmware {
                 let name = Path::new(&file.name);
                 let plain = name.components().all(|c| matches!(c, std::path::Component::Normal(_)));
                 ensure!(plain && !file.name.is_empty(), "[wlan] firmware: {} is not a name from the top of the loader's folders", file.name);
-                let path = Path::new(&file.path);
-                match &file.partition {
-                    Some(partition) => {
+                if let Some(partition) = &file.partition {
+                    ensure!(
+                        !partition.is_empty() && !partition.contains('/'),
+                        "[wlan] firmware: {partition} is not a partition's name"
+                    );
+                }
+                for source in std::iter::once(&file.path).chain(&file.alternatives) {
+                    let path = Path::new(source);
+                    if let Some(partition) = &file.partition {
                         let plain = path.components().all(|c| matches!(c, std::path::Component::Normal(_)));
-                        ensure!(
-                            !partition.is_empty() && !partition.contains('/'),
-                            "[wlan] firmware: {partition} is not a partition's name"
-                        );
-                        ensure!(plain && !file.path.is_empty(), "[wlan] firmware: {} is not a path from the top of {partition}", file.path);
+                        ensure!(plain && !source.is_empty(), "[wlan] firmware: {source} is not a path from the top of {partition}");
+                    } else {
+                        ensure!(path.is_absolute(), "[wlan] firmware: {source} is not an absolute path");
                     }
-                    None => ensure!(path.is_absolute(), "[wlan] firmware: {} is not an absolute path", file.path),
                 }
             }
         }
@@ -882,7 +909,7 @@ mod tests {
             (include_str!("../../../devices/byron.toml"), "OS3.0.310.0.WAFCNXM"),
             (include_str!("../../../devices/zorn.toml"), "OS3.0.309.0.WOKCNXM"),
             (include_str!("../../../devices/miro.toml"), "OS3.0.305.0.WOMCNXM"),
-            (include_str!("../../../devices/annibale.toml"), "OS3.0.307.0.WPKCNXM"),
+            (include_str!("../../../devices/annibale.toml"), "OS4.0.5.0.XPKCNXM"),
             (include_str!("../../../devices/warsaw.toml"), "OS3.0.309.0.WHPCNXM"),
         ] {
             let stock = DeviceConfig::parse(text).unwrap().stock.expect("a stock build to build on");

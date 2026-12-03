@@ -1,0 +1,45 @@
+# Ported from: https://github.com/LineXin/skyward/tree/main
+# blossom: the Redmi 9A / 9C / 10A, a MediaTek MT6765 (Helio G25) phone
+# from 2020. None of this has been tried on the phone.
+
+[device]
+codename = "blossom"
+brand = "Redmi"
+model = "Redmi 9A / 9C / 10A"
+# A-only: the phone has no slots and no boot_ab.
+ab = false
+soc = { hans = "联发科 Helio G25 移动平台", hant = "聯發科 Helio G25 行動平台", en = "MediaTek Helio G25 Mobile Platform" }
+
+[display]
+# 6.53", 1600x720 (HD+). The panel is one of a few on this tree; check
+# which density the stock build sets before trusting these.
+width = 720
+height = 1600
+density = 320
+
+[modules]
+# The phone shipped with MIUI 12, before vendor_boot and vendor_dlkm were
+# partitions of their own: the first-stage modules live in vendor.
+sources = ["vendor"]
+# TODO: the touch driver and what else the recovery must load, as the
+# stock modules.load names them.
+load = []
+
+# TODO: fill this in. The packer takes the recovery partition out of this
+# build's full update package and checks its SHA-256 against `recovery`:
+#   version  - the build's version string, e.g. what
+#              ro.build.version.incremental says on the phone
+#   package  - the full OTA (recovery-type) zip's URL on Xiaomi's server,
+#              the one that holds payload.bin
+#   recovery - sha256 of the recovery.img inside that payload
+# An empty [stock] means `aweyuki-pack stock` fails, and the workflow with
+# it: there is no build to lay the recovery on yet.
+# [disabled: incompatible with aweyuki-config stock schema]
+# [stock]
+# version = ""
+# package = ""
+# recovery = ""
+
+# # The update server the stock updater asks.
+[update]
+server = "https://update.miui.com/updates/miotaV3.php"

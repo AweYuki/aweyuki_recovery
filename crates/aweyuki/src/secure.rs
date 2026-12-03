@@ -5,6 +5,7 @@
 use anyhow::{ensure, Context, Result};
 use std::collections::BTreeSet;
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -253,34 +254,63 @@ pub fn publish_descriptions(wanted: &[String]) -> Result<()> {
         // It comes back knowing nothing of what had registered with it,
         // and nothing registers again by itself, so init starts each of
         // those services again, as the installed system's init does
-        // whenever its directory restarts.
-        let registered = registered()?;
+        // whenever its directory restarts. Any ramdisk service whose binary
+        // is now covered by a mounted partition (such as `/vendor/bin/hw/*`
+        // started for `fastbootd`) cannot be started again from the ramdisk
+        // and is stopped instead so the installed partition's own service
+        // takes its place.
+        let found = registered()?;
+        for service in &found.shadowed {
+            aweyuki_sys::set_prop("ctl.stop", service).with_context(|| format!("have init stop shadowed {service}"))?;
+        }
+        for service in &found.shadowed {
+            aweyuki_sys::wait_prop(&format!("init.svc.{service}"), "stopped", STOP_TIMEOUT)?;
+            aweyuki_sys::kmsg(&format!("stopped init's shadowed {service} before restarting {DIRECTORY_SERVICE}"))?;
+        }
         let was = crate::services::running(DIRECTORY_PROGRAM);
         aweyuki_sys::set_prop("ctl.restart", DIRECTORY_SERVICE).context("have the service directory start again")?;
         answering_again(was)?;
-        register_again(&registered)?;
+        register_again(&found.active)?;
     }
     Ok(())
 }
 
+#[derive(Default)]
+struct Registered {
+    active: Vec<(String, String)>,
+    shadowed: BTreeSet<String>,
+}
+
 /// What has registered with the service directory, each with the init
 /// service whose process serves it; the directory's own entry is left out.
-fn registered() -> Result<Vec<(String, String)>> {
-    let Some(directory) = crate::services::running(DIRECTORY_PROGRAM) else { return Ok(Vec::new()) };
+fn registered() -> Result<Registered> {
+    let Some(directory) = crate::services::running(DIRECTORY_PROGRAM) else {
+        return Ok(Registered::default());
+    };
     let binder = aweyuki_binder::driver::Binder::open()?;
     let started = aweyuki_sys::props(SERVICE_PIDS);
-    let mut out = Vec::new();
+    let mut out = Registered::default();
     for name in aweyuki_binder::service::names(&binder)? {
         let Some(service) = aweyuki_binder::service::find(&binder, &name)? else { continue };
         let pid = aweyuki_binder::service::pid(&service).with_context(|| format!("ask which process serves {name}"))?;
         if pid == directory {
             continue;
         }
+        let proc_exe = format!("/proc/{pid}/exe");
+        let Ok(running_meta) = fs::metadata(&proc_exe) else { continue };
         let (prop, _) = started
             .iter()
             .find(|(_, value)| value.parse() == Ok(pid))
             .with_context(|| format!("{name} is served by process {pid}, which init does not run, so nothing would register it again"))?;
-        out.push((name, prop[SERVICE_PIDS.len()..].to_string()));
+        let service_name = prop[SERVICE_PIDS.len()..].to_string();
+        let same_on_disk = fs::read_link(&proc_exe)
+            .and_then(fs::metadata)
+            .is_ok_and(|disk_meta| (running_meta.dev(), running_meta.ino()) == (disk_meta.dev(), disk_meta.ino()));
+        if same_on_disk {
+            out.active.push((name, service_name));
+        } else {
+            out.shadowed.insert(service_name);
+        }
     }
     Ok(out)
 }

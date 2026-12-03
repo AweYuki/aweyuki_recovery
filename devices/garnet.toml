@@ -1,0 +1,158 @@
+# Ported from: https://github.com/SuperVortexNicolas11/skyward-garnet/tree/main
+# FIRST TEST BUILD: never tried on a phone. Back up the phone's partitions
+# before flashing an image made from it.
+#
+# Sources: OrangeFox's garnet tree, branch fox_12.1, commit e1c183d (OFOX);
+# LineageOS android_device_xiaomi_garnet (LOS); Xiaomi's specs page; and
+# Aweyuki's own ishtar.toml, nezha.toml and socrates.toml; vendor files of
+# unstated origin attached on 2026-11-30 (VEND).
+
+[device]
+codename = "garnet"
+brand = "Redmi"
+model = "Redmi Note 13 Pro 5G"
+ab = true
+soc = { hans = "第二代骁龙®7s移动平台", hant = "Snapdragon® 7s Gen 2 行動平台", en = "Snapdragon® 7s Gen 2 Mobile Platform" }
+os_version_prop = "ro.mi.os.version.incremental"
+
+[display]
+# Size: Xiaomi's specs and OFOX's README. Density: LOS BoardConfig.mk.
+width = 1220
+height = 2712
+density = 480
+diagonal = 6.67
+
+[modules]
+sources = ["vendor_boot", "vendor_dlkm", "vendor"]
+# Touch drivers: the closing group of modules.load in the attached vendor_dlkm
+# (DLKM, OS3.0.306.0.WNRCNXM, kernel 5.10.160) lists these three together.
+# focaltech_touch matches focaltech,n16-3683g-spi. DLKM also holds
+# focaltech_fts, listed earlier in modules.load.
+# The target phone (HyperOS 4 port, kernel 5.10.270-rc1-Kitsune-SpiritFox/v1.15)
+# has these three, focaltech_fts, miev and sched_walt loaded in Android.
+# TODO: miev and sched-walt, which these declare they depend on, are not in
+# DLKM. Confirm they are also loaded in recovery.
+# This phone's screen is the input device focaltech_ts (19520x43392, which is
+# 16 times 1220x2712); of these drivers only focaltech_touch holds that name.
+# TODO: OFOX reloads goodix_core from vendor_dlkm on 5.10 when the touch
+# driver did not come up properly. Test whether Aweyuki needs the same.
+load = ["xiaomi_touch", "goodix_core", "focaltech_touch", "qcom-hv-haptics"]
+
+[touch]
+writes = [{ path = "/sys/class/touch/touch_dev/enable_touch_raw", value = "0" }]
+
+# The modem partition carries firmware the drivers and the secure world ask
+# for, as on the 17 Ultra. OFOX mounts it to decrypt.
+[firmware]
+partition = "modem"
+
+# TODO: confirm. Mounted on the 17 Ultra for the secure world's files; garnet's
+# own init also mounts persist at /mnt/vendor/persist (LOS init.target.rc).
+[partitions]
+mounted = ["persist"]
+
+
+# The panel hands raw frames to the host. touch_report turns them into
+# touches on the fts input device; touchsensor tells water, gloves and
+# screen protectors apart with the models in /odm/firmware.
+[[service]]
+path = "/odm/bin/touch_report"
+user = "system"
+groups = ["system", "uhid", "input"]
+capabilities = ["SYS_NICE"]
+
+[[service]]
+path = "/odm/bin/touchsensor"
+libraries = ["/odm/lib64", "/system/lib64"]
+user = "system"
+groups = ["system", "uhid", "input"]
+
+# No touch helper is set. On this phone in Android, the only process matching
+# "touch" or "thp" is vendor.xiaomi.hw.touchfeature@1.0-service; touch_report,
+# touchsensor and focal_thp, which VEND's init script defines, were not
+# running, and the screen is a kernel input device (focaltech_ts).
+# TODO: test touch in Aweyuki. If it fails, look at the touch helpers.
+
+[[service]]
+path = "/vendor/bin/hw/vibrator-bridge"
+libraries = ["/vendor/lib64", "/system/lib64"]
+user = "system"
+groups = ["system", "input"]
+
+[[service]]
+path = "/vendor/bin/hw/vendor.xiaomi.hardware.vibratorfeature.service"
+user = "system"
+groups = ["system", "input"]
+
+[[service]]
+path = "/vendor/bin/sh"
+args = ["/vendor/bin/init.kernel.post_boot.sh"]
+libraries = ["/system/lib64", "/vendor/lib64"]
+oneshot = true
+user = "root"
+groups = ["root", "system", "wakelock", "graphics"]
+
+# Partition names from OFOX's twrp.flags.
+[backup]
+efs = ["modemst1", "modemst2", "fsg", "fsc", "persist"]
+
+[update]
+server = "https://update.miui.com/updates/miotaV3.php"
+
+# The China build whose vendor, vendor_dlkm and odm the target phone runs.
+# The build file replaces the zeros with the checksum the package itself gives.
+[stock]
+version = "OS3.0.306.0.WNRCNXM"
+package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS3.0.306.0.WNRCNXM/garnet-ota_full-OS3.0.306.0.WNRCNXM-user-16.0-cc88fb98d2.zip"
+recovery = "cfcc4a3bcb2432979f476d3bb443032327bd24545076be945a531f3165bb49b8"
+
+# TODO: [haptics]. The kernel module is qcom-hv-haptics, but OFOX drives the
+# motor through Xiaomi's vibrator service, so the path and strengths need a
+# test on the phone.
+
+# [wlan], kept commented out until the supplicant question is settled.
+# Chip: ro.hardware.wlan.chip=adrastea in the attached vendor/build.prop
+# (OS3.0.306.0.WNRCNXM). Firmware names: the adrastea driver in DLKM, and the
+# links LOS makes to these files. Writes: VEND's init.vendor.wlan.rc.
+# The phone loads adrastea. rfkill, which other devices list, is built into
+# its kernel (in /sys/module, not in lsmod), so it is not listed here.
+# TODO: service. Other devices name the AIDL supplicant, but VEND's
+# wpa_supplicant declares only HIDL ones. Untested; may need a code change.
+#
+ [wlan]
+ modules = ["qca_cld3_adrastea"]
+
+writes = [
+     { path = "/sys/kernel/cnss/fs_ready", value = "1" },
+  ]
+ firmware = [
+    { name = "wlan/qca_cld/adrastea/WCNSS_qcom_cfg.ini", path = "/vendor/etc/wifi/adrastea/WCNSS_qcom_cfg.ini" },
+    { name = "wlan/qca_cld/adrastea/wlan_mac.bin", path = "/mnt/vendor/persist/wlan/wlan_mac.bin", optional = true },
+ ]
+interface = "wlan0"
+supplicant = "/vendor/bin/hw/wpa_supplicant"
+libraries = ["/system/lib64", "/vendor/lib64"]
+service = "android.hardware.wifi.supplicant.ISupplicant/default"
+probe = "http://connect.rom.miui.com/generate_204"
+
+[haptics]
+resonance = "/sys/class/qcom-haptics/lra_frequency_hz"
+strength = { lightest = 0.5, strongest = 1.0 }
+
+# Unused until Next Update Soom
+
+# Where the phone's own programs keep logs in the data partition: the 
+# system's, the minidumps, what Xiaomi's log manager keeps of each part of
+# the phone, and what the modem, Wi-Fi and Bluetooth leave when they crash.
+# [wipe]
+# logs = [
+#    "/data/miuilog",
+#   "/data/vendor/diag",
+#    "/data/vendor/bsplog",
+#    "/data/vendor/log",
+#    "/data/vendor/ramdump",
+#    "/data/vendor/ramdump_ssr",
+#    "/data/vendor/ssrdump",
+#    "/data/vendor/tombstones",
+#    "/data/vendor/wlan_logs",
+# ]
