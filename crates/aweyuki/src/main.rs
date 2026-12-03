@@ -323,7 +323,7 @@ fn main() -> Result<()> {
     std::panic::set_hook(Box::new(|info| {
         let msg = format!("PANIC: {info}");
         let _ = aweyuki_sys::kmsg(&msg);
-        if let Ok(mut f) = fs::OpenOptions::new().append(true).open("/aweyuki/run/recovery.log") {
+        if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open("/aweyuki/run/recovery.log") {
             let _ = std::io::Write::write_all(&mut f, format!("{msg}\n").as_bytes());
         }
     }));
