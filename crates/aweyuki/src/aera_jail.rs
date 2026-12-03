@@ -759,6 +759,19 @@ fn build_seccomp_policy() -> Vec<libc::sock_filter> {
     p
 }
 
+fn chmod_dirs_public(dir: &Path) -> Result<()> {
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o755))
+        .with_context(|| format!("chmod 0755 {}", dir.display()))?;
+    for entry in fs::read_dir(dir).with_context(|| format!("read {}", dir.display()))? {
+        let path = entry?.path();
+        let meta = fs::symlink_metadata(&path)?;
+        if meta.file_type().is_dir() {
+            chmod_dirs_public(&path)?;
+        }
+    }
+    Ok(())
+}
+
 /// Set up the unprivileged AERA mount/UTS/chroot/UID/seccomp jail and `execve`
 /// `aera-browser-worker` or `aera-telegram` with `--isolated-ipc-v1`.
 ///
@@ -767,6 +780,7 @@ fn build_seccomp_policy() -> Vec<libc::sock_filter> {
 /// Returns an error if setting up namespaces, mounts, credentials, seccomp, or
 /// executing the isolated runtime binary fails.
 pub fn exec_jail(kind: JailKind, runtime: &Path, dns: &[String]) -> Result<()> {
+    unsafe { libc::umask(0o022) };
     close_unrelated_fds();
     let _ = set_cloexec(3, false);
     let _ = set_cloexec(4, false);
@@ -783,7 +797,7 @@ pub fn exec_jail(kind: JailKind, runtime: &Path, dns: &[String]) -> Result<()> {
     }
     write_resolv_conf(runtime, dns)?;
     chown(runtime, Some(0), Some(0))?;
-    fs::set_permissions(runtime, fs::Permissions::from_mode(0o755))?;
+    chmod_dirs_public(runtime)?;
 
     let limits = [
         (libc::RLIMIT_NOFILE, 512u64),

@@ -3958,13 +3958,47 @@ pub fn browser(cx: &Ctx) -> Frame {
     let mut out = Vec::new();
     let title = l.pick(crate::texts::fork::s::M062);
     let tb_y = widgets::bar_bottom(t) + m.dp(4.0);
+    let tb_h = m.dp(40.0);
+    let r_chip = tb_h / 2.0;
 
     if b.editing_url {
-        let (below, caret) = widgets::text_field(&mut c, t, f, tb_y, &b.url_input);
+        let gap = m.dp(6.0);
+        let btn_w = m.dp(56.0);
+        let cancel_rect = Rect::new(m.margin, tb_y, btn_w, tb_h);
+        let go_rect = Rect::new(m.w as f32 - m.margin - btn_w, tb_y, btn_w, tb_h);
+        c.fill_round_rect(cancel_rect.x, cancel_rect.y, cancel_rect.w, cancel_rect.h, r_chip, t.pal.card);
+        c.text_center(&f.heading, "<", cancel_rect.x + cancel_rect.w / 2.0, cancel_rect.y + tb_h / 2.0, m.sub_px, t.pal.text);
+        out.push(Hit { rect: cancel_rect, action: Action::BrowserHideKeyboard });
+
+        c.fill_round_rect(go_rect.x, go_rect.y, go_rect.w, go_rect.h, r_chip, t.pal.accent);
+        c.text_center(&f.heading, "Go", go_rect.x + go_rect.w / 2.0, go_rect.y + tb_h / 2.0, m.sub_px, t.pal.bg);
+        out.push(Hit { rect: go_rect, action: Action::Type(Cap::Enter) });
+
+        let (below, caret) = widgets::text_field(&mut c, t, f, tb_y + tb_h + m.dp(8.0), &b.url_input);
         let hint = l.pick(crate::texts::fork::s::M063);
         let next = widgets::footnote(&mut c, t, f, below, hint);
-        let cancel_btn = widgets::list(&mut c, t, f, next + m.card_gap, &[Row::new(l.pick(CANCEL)).trail(Trail::None)]);
-        out.extend(hits(&cancel_btn.rows, &[Action::BrowserHideKeyboard]));
+
+        let presets: [(&str, &str); 4] = [
+            ("Google", "https://www.google.com"),
+            ("GitHub", "https://github.com"),
+            ("DuckDuckGo", "https://duckduckgo.com"),
+            ("Wikipedia", "https://www.wikipedia.org"),
+        ];
+        let pill_gap = m.dp(6.0);
+        let pill_h = m.dp(34.0);
+        let cols = 2usize;
+        let pill_w = ((m.w as f32 - m.margin * 2.0 - pill_gap) / cols as f32).max(m.dp(80.0));
+        for (idx, &(label, url)) in presets.iter().enumerate() {
+            let row = idx / cols;
+            let col = idx % cols;
+            let px = m.margin + col as f32 * (pill_w + pill_gap);
+            let py = next + m.dp(4.0) + row as f32 * (pill_h + pill_gap);
+            let pr = Rect::new(px, py, pill_w, pill_h);
+            c.fill_round_rect(pr.x, pr.y, pr.w, pr.h, pill_h / 2.0, t.pal.card);
+            c.text_center(&f.value, label, pr.x + pr.w / 2.0, pr.y + pill_h / 2.0, m.sub_px, t.pal.text);
+            out.push(Hit { rect: pr, action: Action::BrowserQuickUrl(url) });
+        }
+
         keyboard_hits(&mut c, t, f, s, l.pick(crate::texts::fork::s::M064), &mut out);
         return Frame {
             header: false,
@@ -3973,36 +4007,46 @@ pub fn browser(cx: &Ctx) -> Frame {
         };
     }
 
-    let tb_h = m.dp(40.0);
-    let gap = m.dp(6.0);
-    let btn_w = m.dp(34.0);
-    let nav_count = if b.show_keyboard { 4 } else { 3 };
-    let url_w = (m.w as f32 - m.margin * 2.0 - (btn_w + gap) * nav_count as f32).max(m.dp(80.0));
-    let url_rect = Rect::new(m.margin, tb_y, url_w, tb_h);
-    let r_chip = tb_h / 2.0;
+    let gap = m.dp(5.0);
+    let btn_w = m.dp(32.0);
+    let close_rect = Rect::new(m.margin, tb_y, btn_w, tb_h);
+    c.fill_round_rect(close_rect.x, close_rect.y, close_rect.w, close_rect.h, r_chip, t.pal.card);
+    c.text_center(&f.heading, "X", close_rect.x + close_rect.w / 2.0, close_rect.y + tb_h / 2.0, m.sub_px, t.pal.text);
+    out.push(Hit { rect: close_rect, action: Action::BrowserClose });
+
+    let nav_count = 4usize; // <, >, R, KB
+    let url_x0 = close_rect.x + close_rect.w + gap;
+    let url_w = (m.w as f32 - m.margin - url_x0 - (btn_w + gap) * nav_count as f32).max(m.dp(72.0));
+    let url_rect = Rect::new(url_x0, tb_y, url_w, tb_h);
     c.fill_round_rect(url_rect.x, url_rect.y, url_rect.w, url_rect.h, r_chip, t.pal.card);
     if b.progress > 0 && b.progress < 100 {
         let pw = (url_rect.w * f32::from(b.progress) / 100.0).max(m.dp(6.0));
         c.fill_rect(url_rect.x + m.dp(8.0), url_rect.y + url_rect.h - m.dp(3.0), (pw - m.dp(16.0)).max(0.0), m.dp(2.0), t.pal.accent);
     }
-    let url_x = url_rect.x + m.dp(12.0);
-    let url_room = (url_rect.w - m.dp(24.0)).max(m.dp(20.0));
+    let url_x = url_rect.x + m.dp(10.0);
+    let url_room = (url_rect.w - m.dp(20.0)).max(m.dp(20.0));
     c.text_vc(&f.value, &b.url, url_x, url_rect.y + tb_h / 2.0, m.sub_px, t.pal.text, Some(url_room));
     out.push(Hit { rect: url_rect, action: Action::BrowserEditUrl });
 
-    let mut btns: Vec<(&str, Action, bool)> = vec![
+    let kb_sym = if b.show_keyboard { "v" } else { "KB" };
+    let btns: [(&str, Action, bool); 4] = [
         ("<", Action::BrowserBack, b.can_back),
         (">", Action::BrowserForward, b.can_forward),
         ("R", Action::BrowserReload, true),
+        (kb_sym, Action::BrowserToggleKeyboard, true),
     ];
-    if b.show_keyboard {
-        btns.push(("v", Action::BrowserHideKeyboard, true));
-    }
     for (idx, &(sym, act, enabled)) in btns.iter().enumerate() {
         let bx = url_rect.x + url_rect.w + gap + idx as f32 * (btn_w + gap);
         let br = Rect::new(bx, tb_y, btn_w, tb_h);
-        c.fill_round_rect(br.x, br.y, br.w, br.h, r_chip, t.pal.card);
-        let ink = if enabled { t.pal.text } else { t.pal.chevron };
+        let bg = if idx == 3 && b.show_keyboard { t.pal.accent } else { t.pal.card };
+        c.fill_round_rect(br.x, br.y, br.w, br.h, r_chip, bg);
+        let ink = if idx == 3 && b.show_keyboard {
+            t.pal.bg
+        } else if enabled {
+            t.pal.text
+        } else {
+            t.pal.chevron
+        };
         c.text_center(&f.heading, sym, br.x + br.w / 2.0, br.y + br.h / 2.0, m.sub_px, ink);
         out.push(Hit { rect: br, action: act });
     }
@@ -4037,9 +4081,20 @@ pub fn browser(cx: &Ctx) -> Frame {
             Some(frac),
         );
     } else if let Some(err) = &b.error {
-        widgets::list(&mut c, t, f, vp_y, &[standing(l.pick(crate::texts::fork::s::M066), RED, Icon::Globe, err)]);
+        let err_list = widgets::list(&mut c, t, f, vp_y, &[standing(l.pick(crate::texts::fork::s::M066), RED, Icon::Globe, err)]);
+        let retry_list = widgets::list(
+            &mut c,
+            t,
+            f,
+            err_list.below + m.card_gap,
+            &[
+                Row::new(l.pick(crate::texts::fork::s::M062)).value(&b.url).trail(Trail::None),
+                Row::new("Reload").trail(Trail::None),
+            ],
+        );
+        out.extend(hits(&retry_list.rows, &[Action::BrowserEditUrl, Action::BrowserReload]));
     } else {
-        widgets::list(
+        let card = widgets::list(
             &mut c,
             t,
             f,
@@ -4051,6 +4106,25 @@ pub fn browser(cx: &Ctx) -> Frame {
                 l.pick(crate::texts::fork::s::M067),
             )],
         );
+        let quick = widgets::list(
+            &mut c,
+            t,
+            f,
+            card.below + m.card_gap,
+            &[
+                Row::new("Google").value("google.com").trail(Trail::None),
+                Row::new("GitHub").value("github.com").trail(Trail::None),
+                Row::new("DuckDuckGo").value("duckduckgo.com").trail(Trail::None),
+            ],
+        );
+        out.extend(hits(
+            &quick.rows,
+            &[
+                Action::BrowserQuickUrl("https://www.google.com"),
+                Action::BrowserQuickUrl("https://github.com"),
+                Action::BrowserQuickUrl("https://duckduckgo.com"),
+            ],
+        ));
     }
 
     if b.show_keyboard {

@@ -509,6 +509,10 @@ pub enum Action {
     BrowserViewport,
     /// Hide the soft keyboard on the browser page.
     BrowserHideKeyboard,
+    /// Toggle the soft keyboard on the browser page for web form inputs.
+    BrowserToggleKeyboard,
+    /// Open a quick preset URL in the browser.
+    BrowserQuickUrl(&'static str),
     /// Exit the browser page and stop its worker.
     BrowserClose,
     /// Focus a specific input field on [`Screen::Telegram`].

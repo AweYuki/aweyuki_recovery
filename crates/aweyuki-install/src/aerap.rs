@@ -589,6 +589,23 @@ impl Drop for CleanupDir {
     }
 }
 
+/// Create `dir` and ensure every directory from `root` (exclusive) down to `dir`
+/// has `0755` permissions so unprivileged jailed UIDs can traverse them even
+/// when the recovery process runs under init's `umask 0077`.
+fn ensure_public_dirs(root: &Path, dir: &Path) -> Result<()> {
+    fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
+    let Ok(rel) = dir.strip_prefix(root) else {
+        return Ok(());
+    };
+    let mut cur = root.to_path_buf();
+    for comp in rel.components() {
+        cur.push(comp);
+        fs::set_permissions(&cur, fs::Permissions::from_mode(0o755))
+            .with_context(|| format!("chmod 0755 {}", cur.display()))?;
+    }
+    Ok(())
+}
+
 fn unpack_stream<R: Read>(
     source: R,
     manifest: &AerapManifest,
@@ -657,7 +674,7 @@ fn unpack_stream<R: Read>(
 
         let target = dest_dir.join(&rel);
         if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).with_context(|| format!("create {}", parent.display()))?;
+            ensure_public_dirs(dest_dir, parent)?;
         }
         let mut out = OpenOptions::new()
             .write(true)
@@ -711,7 +728,7 @@ fn unpack_stream<R: Read>(
         let meta = fs::symlink_metadata(&src).with_context(|| format!("missing alias target {}", src.display()))?;
         ensure!(meta.file_type().is_file(), "alias target {} is not a regular file", src.display());
         if let Some(parent) = dst.parent() {
-            fs::create_dir_all(parent)?;
+            ensure_public_dirs(dest_dir, parent)?;
         }
         fs::hard_link(&src, &dst).with_context(|| format!("hard link {} -> {}", dst.display(), src.display()))?;
     }

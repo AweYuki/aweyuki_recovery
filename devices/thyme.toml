@@ -6,7 +6,7 @@
 codename = "thyme"
 brand = "Xiaomi"
 model = "Mi 10S"
-recovery_partition = "boot"
+recovery_partition = "vendor_boot"
 init_boot = false
 recovery = false
 keep_recovery = false
