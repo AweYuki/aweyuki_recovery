@@ -229,7 +229,7 @@ pub fn steps(phone: &Phone) -> Result<Vec<Step>> {
         push_hwservicemanager(&mut out)?;
     }
     let alone = |_: &Described| false;
-    let program = behind(phone, "the credential service", &credentials, |file| file.contains("gatekeeper"))?;
+    let program = behind(phone, "the credential service", &credentials, |file| file.contains("gatekeeper") && file != "gatekeeperd")?;
     let registers = besides(phone, program, &credentials, alone);
     start(&mut out, started(phone, program, ready(credentials, credentials_kind), registers));
 

@@ -11,7 +11,7 @@ use crate::gatekeeper::Gatekeeper;
 use crate::keymint::KeyMint;
 use crate::keystore::{StoredKey, Unwrap};
 use crate::token::Token;
-use crate::user::Bound;
+use crate::user::{Bound, OWNER, protector_entries};
 use crate::weaver::Weaver;
 use anyhow::{Context, Result};
 use aweyuki_binder::driver::Binder;
@@ -30,9 +30,6 @@ pub const MAPPED: &str = "userdata";
 /// phone shows them to apps.
 pub const SHARED_STORAGE: &str = "/data/media";
 pub const SDCARD: &str = "/sdcard";
-
-/// The phone's owner, the first of its users.
-const OWNER: u32 = 0;
 
 /// Unwrap the key the phone keeps for its data partition and give the
 /// storage hardware the form of it that lasts until the phone is started
@@ -265,8 +262,8 @@ pub fn open_without_credential(keys: Option<&KeyMint>) -> Result<Opening> {
     let mut closed = Vec::new();
     let mut owner = Note::default();
     for user in open_users(service)? {
-        let protector = protector(user)?;
-        match protector.lock {
+        let Some(protector) = protectors(user)?.into_iter().next() else { continue };
+        match protector.screen_lock() {
             None => {
                 let note = open_user_files(service, user, None, None)?;
                 if user == OWNER {
@@ -376,18 +373,20 @@ fn open_users(service: &KeyMint) -> Result<Vec<u32>> {
 /// Where a phone keeps what it needs to recover a user's own secret.
 const PROTECTORS: &str = "/data/system_de";
 
-/// Read what a user's own credential keeps their secret behind. A phone
-/// may keep more than one blob for a user: Android keeps one for each
-/// token some part of the phone was given to reach the secret with, and
-/// HyperOS, once the owner changes one screen lock for another with a
-/// fingerprint enrolled, keeps a second one for a while, so that the
-/// credential before can still be used. Which of them the user's current
-/// credential opens is the phone's own business, and it writes that down,
-/// so this reads it rather than guess.
-fn protector(user: u32) -> Result<crate::user::Protector> {
+/// Read every blob a user's own credential keeps their secret behind, the
+/// one the phone records as theirs first. A phone may keep more than one
+/// blob for a user: Android keeps one for each token some part of the
+/// phone was given to reach the secret with, and HyperOS, once the owner
+/// changes one screen lock for another with a fingerprint enrolled, keeps
+/// a second one for a while, so that the credential before can still be
+/// used. Which of them the user's current credential opens is the phone's
+/// own business, and it writes that down, so the recorded one goes first
+/// rather than a guess being made.
+fn protectors(user: u32) -> Result<Vec<crate::user::Protector>> {
     let dir = blobs(user);
+    let Some(entries) = crate::user::protector_entries(&dir, user)? else { return Ok(Vec::new()) };
     let mut ids = Vec::new();
-    for entry in std::fs::read_dir(&dir).with_context(|| format!("read {}", dir.display()))? {
+    for entry in entries {
         let path = entry.with_context(|| format!("read {}", dir.display()))?.path();
         if path.extension().is_some_and(|e| e == "spblob")
             && let Some(id) = path.file_stem().and_then(|s| s.to_str())
@@ -395,36 +394,18 @@ fn protector(user: u32) -> Result<crate::user::Protector> {
             ids.push(id.to_string());
         }
     }
-    let id = match crate::locksettings::current_protector(Path::new(crate::locksettings::DATABASE), user)? {
-        Some(recorded) => {
-            anyhow::ensure!(
-                ids.contains(&recorded),
-                "the phone keeps user {user}'s secret behind the blob {recorded}, which is not among the {} in {}",
-                ids.len(),
-                dir.display()
-            );
-            recorded
-        }
-        // Where the phone records none, only a blob that is alone is
-        // beyond doubt the user's.
-        None => match &ids[..] {
-            [only] => only.clone(),
-            _ => anyhow::bail!(
-                "{} holds {} of the user's blobs, and the phone records none of them as the one the user's own credential opens",
-                dir.display(),
-                ids.len()
-            ),
-        },
-    };
-    // A user who has set a screen lock has what the phone recorded about
-    // it beside the blob; a user who has set none has nothing there.
-    let recorded = dir.join(format!("{id}.pwd"));
-    let lock = match recorded.exists() {
-        true => Some(crate::user::Lock::of(
-            &std::fs::read(&recorded).with_context(|| format!("read {}", recorded.display()))?,
-        )?),
-        false => None,
-    };
+    anyhow::ensure!(!ids.is_empty(), "{} holds none of user {user}'s blobs", dir.display());
+    let recorded = crate::locksettings::current_protector(Path::new(crate::locksettings::DATABASE), user)?;
+    ids.sort_by_key(|id| Some(id) != recorded.as_ref());
+    ids.iter().map(|id| protector_of(user, id)).collect()
+}
+
+/// Read one of a user's blobs by its name: the screen lock the phone
+/// recorded beside it, what the blob is bound to, and the blob itself. A
+/// user who has set a screen lock has what the phone recorded about it
+/// beside the blob; a user who has set none has nothing there.
+fn protector_of(user: u32, id: &str) -> Result<crate::user::Protector> {
+    let dir = blobs(user);
     // A phone with a weaver records the slot it keeps for the blob; any
     // other keeps the bytes the blob is bound to beside it.
     let slot = dir.join(format!("{id}.weaver"));
@@ -434,10 +415,17 @@ fn protector(user: u32) -> Result<crate::user::Protector> {
             std::fs::read(dir.join(format!("{id}.secdis"))).with_context(|| format!("read what the blob in {} is bound to", dir.display()))?,
         ),
     };
+    let recorded = dir.join(format!("{id}.pwd"));
+    let lock = match recorded.exists() {
+        true => Some(crate::user::Lock::of(
+            &std::fs::read(&recorded).with_context(|| format!("read {}", recorded.display()))?,
+        )?),
+        false => None,
+    };
     Ok(crate::user::Protector {
         blob: std::fs::read(dir.join(format!("{id}.spblob"))).with_context(|| format!("read the blob in {}", dir.display()))?,
         bound,
-        id,
+        id: id.to_string(),
         lock,
     })
 }
@@ -519,7 +507,25 @@ const TAG_BYTES: usize = 16;
 /// owner's own secret gave. The owner's files open, their shared storage
 /// shows at /sdcard.
 fn open_user_files(service: &KeyMint, user: u32, credential: Option<&[u8]>, owner: Option<&Token>) -> Result<Note> {
-    let protector = protector(user)?;
+    // A user's secret may sit behind more than one blob, and which of them
+    // opens depends on which service chain is running here: try each in
+    // turn, the ones the weaver guards last, for the weaver waits on
+    // hardware that may not answer, and its refusal is slow.
+    let mut protectors = protectors(user)?;
+    anyhow::ensure!(!protectors.is_empty(), "read {}: the user's protector directory is missing", blobs(user).display());
+    protectors.sort_by_key(|p| matches!(p.bound, Bound::Weaver(_)));
+    let mut last = None;
+    for protector in &protectors {
+        match open_user_files_behind(service, user, protector, credential, owner) {
+            Ok(note) => return Ok(note),
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(last.with_context(|| format!("none of user {user}'s {} blobs opened", protectors.len()))?)
+}
+
+/// [`open_user_files`] for one protector of the user's.
+fn open_user_files_behind(service: &KeyMint, user: u32, protector: &crate::user::Protector, credential: Option<&[u8]>, owner: Option<&Token>) -> Result<Note> {
     let stretched = match protector.screen_lock() {
         Some(_) => {
             let typed = match made_up_credential(service, user, &protector.id, owner)? {
