@@ -11,7 +11,7 @@ use crate::gatekeeper::Gatekeeper;
 use crate::keymint::KeyMint;
 use crate::keystore::{StoredKey, Unwrap};
 use crate::token::Token;
-use crate::user::{Bound, OWNER, protector_entries};
+use crate::user::{Bound, OWNER};
 use crate::weaver::Weaver;
 use anyhow::{Context, Result};
 use aweyuki_binder::driver::Binder;
