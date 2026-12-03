@@ -222,7 +222,6 @@ fn main() -> Result<()> {
                     &["recovery", "su", "adbd", "kernel", "init", "servicemanager", "ueventd", "fastbootd"],
                 )?;
                 rd.replace("sepolicy", patched)?;
->>>>>>> theirs
             }
             // On an unlocked device adbd keeps root when ro.secure is 0 and
             // lets any computer in without authorization when ro.adb.secure is
@@ -310,45 +309,6 @@ fn take_stock_recovery(package_url: &str, partition: &str, expected_sha256: Opti
     std::fs::rename(&image.path, out).with_context(|| format!("move {} to {}", image.path.display(), out.display()))?;
     println!("wrote {} ({} bytes), sha256={sum}", out.display(), image.size);
     Ok(sum)
-}
-
-/// Add every file under `dir` to the ramdisk, at the path the file's name
-/// gives under `root`.
-fn add_tree(rd: &mut Ramdisk, root: &Path, dir: &Path) -> Result<()> {
-    let mut entries: Vec<_> = std::fs::read_dir(dir)
-        .with_context(|| format!("read {}", dir.display()))?
-        .collect::<std::result::Result<_, _>>()
-        .with_context(|| format!("read {}", dir.display()))?;
-    entries.sort_by_key(|e| e.file_name());
-    for entry in entries {
-        let path = entry.path();
-        let meta = std::fs::symlink_metadata(&path).with_context(|| format!("stat {}", path.display()))?;
-        if meta.file_type().is_dir() {
-            add_tree(rd, root, &path)?;
-            continue;
-        }
-        let name = path.strip_prefix(root).with_context(|| format!("{} is not under {}", path.display(), root.display()))?;
-        let name = name.to_string_lossy().replace('\\', "/");
-        if meta.file_type().is_symlink() {
-            let target = std::fs::read_link(&path).with_context(|| format!("read link {}", path.display()))?;
-            rd.link(&name, &target.to_string_lossy().replace('\\', "/"))?;
-            continue;
-        }
-        let mode: u32 = {
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                meta.permissions().mode() & 0o7777
-            }
-            #[cfg(not(unix))]
-            {
-                if name.starts_with("system/bin/") || name.contains("/bin/") { 0o755 } else { 0o644 }
-            }
-        };
-        let data = std::fs::read(&path).with_context(|| format!("read {}", path.display()))?;
-        rd.put(&name, mode, data)?;
-    }
-    Ok(())
 }
 
 /// Add every file under `dir` to the ramdisk, at the path the file's name

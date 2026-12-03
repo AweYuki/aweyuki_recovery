@@ -1,4 +1,4 @@
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{bail, Context, Result};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -254,7 +254,7 @@ pub fn unload(names: &[String]) -> Result<Vec<String>> {
 /// Have the kernel drop the module `name`.
 #[cfg(target_os = "android")]
 fn removed(name: &str) -> Result<bool> {
-    let cname = std::ffi::CString::new(name).map_err(|e| anyhow!("{name} is no module's name: {e}"))?;
+    let cname = std::ffi::CString::new(name).map_err(|e| anyhow::anyhow!("{name} is no module's name: {e}"))?;
     // Not waited on: a module still in use then answers at once instead of
     // holding the caller until its user lets go, which is a recovery that
     // never restarts.
@@ -266,7 +266,7 @@ fn removed(name: &str) -> Result<bool> {
     if e.raw_os_error() == Some(libc::ENOENT) {
         return Ok(false);
     }
-    Err(anyhow!("{name} is still in the kernel: {e}"))
+    Err(anyhow::anyhow!("{name} is still in the kernel: {e}"))
 }
 
 #[cfg(not(target_os = "android"))]

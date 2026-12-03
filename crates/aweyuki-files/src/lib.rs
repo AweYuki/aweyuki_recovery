@@ -798,10 +798,10 @@ fn attributes(from: &Path, to: &Path, meta: &fs::Metadata, give: &Give) -> Resul
     }
     // Changing ownership clears file capabilities. Restore the original's
     // attributes last, after both its owner and permissions are in place.
-    if let Give::Original(keeps) = give {
-        if keeps.xattrs {
-            copy_xattrs(from, to)?;
-        }
+    if let Give::Original(keeps) = give
+        && keeps.xattrs
+    {
+        copy_xattrs(from, to)?;
     }
     Ok(())
 }
