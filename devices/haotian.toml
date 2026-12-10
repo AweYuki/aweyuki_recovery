@@ -38,6 +38,16 @@ group = "system"
 mode = 0o660
 paths = ["/dev/st54spi_gpio"]
 
+# This stock build has no VNDK APEX. Stage the libraries required by the
+# installed key, gatekeeper, and secure-element services before starting them.
+[libraries]
+paths = [
+    "/mnt/system/system/lib64/libvndksupport.so",
+    "/mnt/system/system/lib64/bootstrap/libdl_android.so",
+    "/vendor/lib64/hw/libqtigatekeeper.so",
+    "/vendor/lib64/hw/libEseUtils.so",
+]
+
 # As on the 17 Ultra, no init script of the phone's starts touch_report:
 # the touch feature service turns the controller's raw frames into
 # touches with /odm/lib64/libtouchreport.so, and a recovery runs none of

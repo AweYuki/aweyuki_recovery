@@ -928,6 +928,11 @@ fn bring_up(cfg: &DeviceConfig, slot: aweyuki_vab::Slot, found: Result<keys::Fou
     if let Some(dir) = &libraries {
         aweyuki_sys::kmsg(&format!("the phone's own libraries are at {}", dir.display()))?;
     }
+    if let Some(extra) = &cfg.libraries {
+        for library in &extra.paths {
+            services::place(Path::new(library), Path::new(RECOVERY_LIBRARIES))?;
+        }
+    }
     services::start(&services, libraries.as_deref())?;
     let steps = found.context("make out from the phone's partitions how its keys are used")?;
     for line in keys::describe(&steps) {
