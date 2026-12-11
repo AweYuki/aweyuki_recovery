@@ -61,9 +61,13 @@ impl App {
         if ok {
             self.state.locked = false;
             let after = self.state.lock_after;
-            self.stack = vec![(after, 0.0, Focus::Unset)];
-            self.settle_page();
-            self.refresh();
+            if after == Screen::Home {
+                self.go_home();
+            } else {
+                self.stack = vec![(after, 0.0, Focus::Unset)];
+                self.settle_page();
+                self.refresh();
+            }
             return self.arrive();
         }
         self.say(l.pick(crate::texts::fork::s::M009), now);
@@ -140,6 +144,29 @@ mod tests {
             tap(app, f, i, Action::Type(Cap::Char(ch)));
         }
         tap(app, f, i, Action::Type(Cap::Enter))
+    }
+
+    #[test]
+    fn tablet_lock_stays_fullscreen_until_the_pin_is_verified() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::new(Screen::Home, 2800, 1980, 2.25);
+        let digest = make_digest("2580", &[7; 16], DEFAULT_ITERATIONS).expect("test PIN is valid");
+        app.state.recovery_lock = Some(RecoveryLock {
+            salt_hex: digest.salt_hex,
+            hash_hex: digest.hash_hex,
+            iterations: digest.iterations,
+        });
+        app.engage_boot_lock(Screen::Home);
+        assert!(!app.split_active());
+        app.key(Key::Back, 0);
+        assert_eq!(app.screen(), Screen::Lock);
+        enter_pin(&mut app, &f, &i, "9999");
+        assert!(app.state.locked);
+        assert!(!app.split_active());
+        enter_pin(&mut app, &f, &i, "2580");
+        assert!(!app.state.locked);
+        assert!(app.split_active());
+        assert_eq!(app.screen(), Screen::About);
     }
 
     #[test]

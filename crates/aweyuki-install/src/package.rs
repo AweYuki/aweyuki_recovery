@@ -45,9 +45,9 @@ pub struct Update {
 }
 
 impl Update {
-    /// The version the package installs, as its build names it.
+    /// The displayed release name, falling back to the incremental build ID.
     pub fn version(&self) -> Option<&str> {
-        self.metadata.get("post-build-incremental")
+        self.metadata.get("version_name").or_else(|| self.metadata.get("post-build-incremental"))
     }
 
     /// Whether the system it installs needs all user data erased before it
@@ -326,6 +326,14 @@ METADATA_SIZE=1024
         assert_eq!(u.payload_size, payload.len() as u64);
         assert_eq!(u.properties, PROPERTIES_TEXT);
         assert_eq!(u.version(), Some("OS3.0.306.0.WMACNXM"));
+    }
+
+    #[test]
+    fn the_displayed_update_version_prefers_the_release_name() {
+        let update = update_with("post-build-incremental=1234\nversion_name=ColorOS 17.0.0\n", PROPERTIES_TEXT);
+        assert_eq!(update.version(), Some("ColorOS 17.0.0"));
+        let update = update_with("post-build-incremental=1234\nversion_name=\n", PROPERTIES_TEXT);
+        assert_eq!(update.version(), Some("1234"));
     }
 
     #[test]

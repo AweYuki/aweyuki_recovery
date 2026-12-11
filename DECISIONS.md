@@ -1,0 +1,24 @@
+# Upstream and community sync
+
+This is a partial integration, not a claim of complete fork parity. The sync baseline is Aweyuki `19c634556fac6145cad2b2dc50d29914a067413e`; the upstream `main` snapshot is `f1a8297f1a452ba323e48510a1a65bfd5af1552e` (Skyward 0.5.2).
+
+## Decisions
+
+| Source | Decision | Alternative and why it was not used |
+| --- | --- | --- |
+| Skyward `3c4618d`, `f66b2da`, `76e63d4`, `0a2a002`, `c003bd6` | Applied the tablet UI and preview together. Retained fork-only screens, explicit PIN verification, per-device status-bar padding, screenshot timing, and directory refresh on Back. | A wholesale merge would mix brand, release and runtime changes. Applying the tablet changes without reconciling the fork-specific navigation would omit existing behavior. |
+| Skyward `23200f3`, `56453eb` | Kept the existing slider fix (reverse patch check passed) and Windows path handling (`from_the_top` is used by all five corresponding validation paths). | Applying them again would duplicate fixes already present. |
+| Skyward `6746987`, `ab38ab3` | Matched the English, Vietnamese and Chinese README rows to the existing Dada and Houji stock configs. Kept the fork's existing stock rollback-index implementation and partition-name handling. | Do not promote device verification status without testing it. The upstream packer errors on a missing footer, whereas the fork currently falls back to zero for footer-less inputs; the remaining difference needs a device/build compatibility review. |
+| Skyward `2691d14` | Added the missing `[libraries]` setup for the Haotian key-service dependencies. Kept the existing driver selection, node ownership and WLAN `EBUSY` retry. | Broadening lookup paths alone does not stage libraries from the installed system into the recovery's own library folder. Upstream's device status is not evidence of testing on this fork. |
+| `toraidl/skyward` `c8d443d6a143d8a4c450327a9d522474942f9460` | Display ColorOS OTA `version_name` when provided and retain the incremental build ID fallback. | Do not change OTA compatibility checks or use the display label in place of build metadata. |
+| Skyward `f1a8297` | Keep release metadata separate from the integration branch. | Do not imply Aweyuki 0.5.2 artifacts are published or reuse upstream release assets. |
+
+Earlier upstream groups have prior port records: locales and preview lint (`acc7c01`), payload progress/plain data/time zones (`d5b8a30`), image flashing/backup/sparse super tests (`7309be6`), and Socrates/toolchain/early secure-element loading (`581438d`). These are provenance records, not proof of semantic parity for each older source commit.
+
+## Inventory and gaps
+
+- GitHub listed 258 forks of `kirklin/skyward`, including Aweyuki, and no additional forks of Aweyuki. With upstream, the inventory covers 259 listed repositories. Branch discovery returned 519 heads from 257 repositories; all 303 distinct discovered tip objects were available for comparison. `XiYueSauce/skyward` and `niandenian-u/skyward` did not return heads and gave HTTP 404 on a repository metadata retry. GitHub reports a network count of 298, but repeating pagination with other sort orders disclosed no more names. Unlisted, private, detached and inaccessible history is outside this inventory.
+- Comparing discovered tip histories against both main baselines produced 4,489 candidate commits. A stable Git patch-ID pass found 11 exact matches in the Aweyuki baseline, 18 exact matches in upstream-only history, 135 exact duplicates of other candidates, and 4,325 representatives for semantic review. These are initial counts, before the decisions above. Merge commits and renamed or manually ported changes need more than patch-ID comparison.
+- The upstream `feat/i18n` and `fix/plain-data` tips are already reachable from upstream `main`. The two commits unique to upstream `rust-1.100` (`e804233`, `803f066`) are earlier versions of the Rust 1.100 refactor and workspace lint changes already ported in `581438d`.
+- There were 24 additional device TOML paths and 301 alternative file blobs across 129 already-existing paths. These numbers include experimental and disabled copies. `RMX5060.recovery.toml` is a packer manifest, not a `DeviceConfig`. Munch needs its matching boot packaging, timed haptics and WLAN setup; Rodin uses a device-specific overlay and kernel modules; Warhol is an experimental vendor-boot port. Importing those TOMLs by themselves would not port functional device support.
+- The local inventory directory `skyward-inventory.lmJ7BVxL` contains `branches.json`, `candidate-commits.json`, `commit-decisions-reviewed.tsv`, `pending-by-area.tsv`, and `device-candidates.json`. It records branch tips and unreviewed items without checking out or executing community fork code. It is not part of the release.

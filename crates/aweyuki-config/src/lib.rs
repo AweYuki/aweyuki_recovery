@@ -67,6 +67,9 @@ pub struct DeviceConfig {
     /// libraries it needs.
     #[serde(default)]
     pub logd: Option<Logd>,
+    /// Installed-system libraries needed before the phone's key services start.
+    #[serde(default)]
+    pub libraries: Option<Libraries>,
     /// Files the phone's own init hands to an account as it boots, before
     /// the programs that open them start; a recovery runs none of init's
     /// boot actions.
@@ -295,6 +298,13 @@ pub struct Logd {
     /// Libraries of the installed system it loads that the recovery's own
     /// library folder lacks, put there before it is started.
     pub libraries: Vec<String>,
+}
+
+/// Installed-system libraries missing from the recovery's own library folder.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Libraries {
+    /// Absolute paths to files copied into the recovery's library folder.
+    pub paths: Vec<String>,
 }
 
 /// Files the phone's own init hands to one account as it boots, each given
@@ -680,6 +690,13 @@ impl DeviceConfig {
                 ensure!(from_the_top(path) && plain && path.file_name().is_some(), "[logd] libraries: {library} is not an absolute path to a file");
             }
         }
+        if let Some(libraries) = &cfg.libraries {
+            for library in &libraries.paths {
+                let path = Path::new(library);
+                let plain = path.components().all(|c| matches!(c, std::path::Component::RootDir | std::path::Component::Normal(_)));
+                ensure!(from_the_top(path) && plain && path.file_name().is_some(), "[libraries] paths: {library} is not an absolute path to a file");
+            }
+        }
         for owners in &cfg.owners {
             for name in [&owners.user, &owners.group] {
                 ensure!(!name.is_empty() && !name.contains(char::is_whitespace), "[[owners]] {name:?} is not an account's name");
@@ -922,6 +939,16 @@ mod tests {
         assert_eq!((post_boot.user.as_deref(), &post_boot.groups[..]), (Some("root"), &["root", "system", "wakelock", "graphics"].map(str::to_string)[..]));
         let touch = find(&ishtar, "/odm/bin/touch_report");
         assert_eq!((touch.user.as_deref(), &touch.capabilities[..]), (Some("system"), &["SYS_NICE".to_string()][..]));
+    }
+
+    #[test]
+    fn libraries_for_key_services_must_name_absolute_files() {
+        for path in ["lib.so", "/", "/vendor/../lib.so"] {
+            let text = format!("[device]\ncodename = \"x\"\n[libraries]\npaths = [\"{path}\"]\n");
+            assert!(DeviceConfig::parse(&text).is_err(), "accepted {path}");
+        }
+        let cfg = DeviceConfig::parse(include_str!("../../../devices/haotian.toml")).expect("Haotian config is valid");
+        assert_eq!(cfg.libraries.expect("Haotian needs extra libraries").paths.len(), 4);
     }
 
     #[test]
